@@ -112,7 +112,8 @@ in this order and stop at the first match:
    `tests/home-configuration-facts.nix`, and one about a single host in
    `tests/host-facts.nix`, as a sentence that names the reason. Hyprland config
    behaviour goes in a busted spec under `tests/hyprland/`, which runs the real
-   Lua against a recording `hl` stub.
+   Lua against a recording `hl` stub. Shell script behaviour goes in a bats test
+   under `tests/shell/`.
 3. It is a heavy decision — hard to reverse, surprising without context, and the
    result of a real trade-off: record it in an ADR, extending the area's
    existing ADR where one covers it.
