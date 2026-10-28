@@ -66,6 +66,53 @@ string, not an out-of-store path) — regardless of the module's own line count.
 live-edit benefit `assets/` exists to provide, and belongs beside the module
 that reads it instead.
 
+## Create the Clip Studio Paint Wine prefix
+
+The prefix is per-user state Wine creates; this repository does not declare it.
+The launcher expects it at `~/.local/share/wineprefixes/clipstudio`, or at
+`$CLIP_STUDIO_PREFIX` when that is set.
+
+1. Create the prefix without Wine's menu builder:
+
+   ```sh
+   WINEPREFIX=~/.local/share/wineprefixes/clipstudio \
+     WINEDLLOVERRIDES="winemenubuilder.exe=d" wineboot -i
+   ```
+
+2. Install the runtime libraries:
+
+   ```sh
+   winetricks --optout --country=JP -q vcrun2005 vcrun2008 vcrun2010 \
+     msxml4 msxml6 corefonts atmlib gdiplus fontsmooth=rgb
+   ```
+
+3. With `wine reg`, set `HKCU\Software\Wine` `Version=win10`. Under
+   `AppDefaults`, set `Version=win81` for `CLIPStudioPaint.exe` and
+   `CLIPStudio.exe`, and `win7` for `msedgewebview2.exe`. Set the DllOverride
+   `concrt140=native`.
+
+4. Run `CSP_308w_setup.exe` from clipstudio.net inside a virtual desktop
+   (`wine explorer /desktop=CSPSetup,1600x1000 …`). Its window stays white under
+   Hyprland otherwise.
+
+Let Gecko install when the prefix asks. Disabling `mshtml` to dodge the prompt
+also skips the HTML engine registering itself, which leaves Clip Studio's web
+panels reloading forever (ADR-0016). Repair a prefix made that way with
+`wine regsvr32 mshtml.dll` once Gecko is installed.
+
+For the pen: under XWayland, Wine 11.16 reports the pen tip to Wintab as button
+1 instead of 0, so Clip Studio's plain Wintab mode never sees the pen touch
+down. In Clip Studio, set File → Preferences → Tablet to Wintab with "Use mouse
+mode in setting of tablet driver" on. Clip Studio then takes position and
+pen-down from the mouse and only pressure and tilt from Wintab. The setting
+lives in Clip Studio's own preferences inside the prefix.
+
+## Clip Studio WebView2 version
+
+When a fresh build fails fetching the WebView2 Fixed Version runtime, Microsoft
+has dropped that version. Bump `webview2Version`, the download URL and its hash
+in the clip-studio module to a current Fixed Version.
+
 ## Lucide icon version
 
 The Lucide icon set in the Geist design package is pinned to one release. Bump
