@@ -1,5 +1,6 @@
 export const spawnedSubprocesses: { argv: string[]; flags: number }[] = [];
 export const fakeFiles = new Map<string, string>();
+export const fakeCommandOutput = new Map<string, string>();
 
 const SubprocessFlags = {
   NONE: 0,
@@ -9,21 +10,34 @@ const SubprocessFlags = {
   STDERR_SILENCE: 8,
 };
 
+function fakeFile(path: string) {
+  return {
+    path,
+    query_exists: () => fakeFiles.has(path),
+    load_contents: () => [
+      true,
+      new TextEncoder().encode(fakeFiles.get(path) ?? ""),
+    ],
+  };
+}
+
 export default {
   SubprocessFlags,
   Subprocess: {
     new: (argv: string[], flags: number) => {
       spawnedSubprocesses.push({ argv, flags });
-      return {};
+      const stdout = fakeCommandOutput.get(argv.join(" ")) ?? "";
+      const self = {
+        communicate_utf8_async: (
+          _input: unknown,
+          _cancellable: unknown,
+          callback: (source: unknown, result: unknown) => void,
+        ) => queueMicrotask(() => callback(self, null)),
+        communicate_utf8_finish: () => [true, stdout, ""],
+      };
+      return self;
     },
   },
-  File: {
-    new_for_path: (path: string) => ({
-      query_exists: () => fakeFiles.has(path),
-      load_contents: () => [
-        true,
-        new TextEncoder().encode(fakeFiles.get(path) ?? ""),
-      ],
-    }),
-  },
+  File: { new_for_path: fakeFile },
+  FileIcon: { new: (file: { path: string }) => ({ iconPath: file.path }) },
 };

@@ -33,6 +33,10 @@ export function runIdleCallbacks() {
 }
 
 export const fakeKeyFiles = new Map<string, Record<string, string>>();
+export const fakePseudoFiles = new Map<string, string>();
+export const fakeLinks = new Map<string, string>();
+export const fakeDirectories = new Map<string, string[]>();
+export const readPaths: string[] = [];
 
 class KeyFile {
   private entries: Record<string, string> = {};
@@ -51,6 +55,30 @@ class KeyFile {
 
 export default {
   KeyFile,
+  get_host_name: () => "test-host",
+  get_home_dir: () => "/home/test",
+  build_filenamev: (parts: string[]) => parts.join("/"),
+  file_get_contents: (path: string) => {
+    readPaths.push(path);
+    const contents = fakePseudoFiles.get(path);
+    if (contents === undefined) throw new Error(`no such file: ${path}`);
+    return [true, new TextEncoder().encode(contents)];
+  },
+  file_read_link: (path: string) => {
+    readPaths.push(path);
+    const target = fakeLinks.get(path);
+    if (target === undefined) throw new Error(`no such link: ${path}`);
+    return target;
+  },
+  Dir: {
+    open: (path: string) => {
+      readPaths.push(path);
+      const names = fakeDirectories.get(path);
+      if (names === undefined) throw new Error(`no such directory: ${path}`);
+      const remaining = [...names];
+      return { read_name: () => remaining.shift() ?? null };
+    },
+  },
   KeyFileFlags: { NONE: 0 },
   PRIORITY_DEFAULT_IDLE: 200,
   idle_add: (_priority: number, callback: () => boolean) => {
