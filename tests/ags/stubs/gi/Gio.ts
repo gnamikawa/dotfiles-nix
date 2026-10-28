@@ -1,4 +1,5 @@
 export const spawnedSubprocesses: { argv: string[]; flags: number }[] = [];
+export const fakeFiles = new Map<string, string>();
 
 const SubprocessFlags = {
   NONE: 0,
@@ -15,5 +16,14 @@ export default {
       spawnedSubprocesses.push({ argv, flags });
       return {};
     },
+  },
+  File: {
+    new_for_path: (path: string) => ({
+      query_exists: () => fakeFiles.has(path),
+      load_contents: () => [
+        true,
+        new TextEncoder().encode(fakeFiles.get(path) ?? ""),
+      ],
+    }),
   },
 };

@@ -33,11 +33,7 @@ const SATELLITE: MonitorSnapshot = {
 const CORNER_X = PRIMARY.width - PIP_WIDTH - INSET;
 const CORNER_Y = BAR_HEIGHT + INSET;
 
-/**
- * Build a PipSnapshot with sensible defaults; only spell out the fields
- * that matter for the test at hand.
- */
-function pip(
+function secondaryPip(
   overrides: Partial<PipSnapshot> & { address: string },
 ): PipSnapshot {
   return {
@@ -53,9 +49,6 @@ function pip(
   };
 }
 
-/**
- * Build a Primary PiP — floating, on primary, at the exact docked pose.
- */
 function primaryPip(
   overrides: Partial<PipSnapshot> & { address: string },
 ): PipSnapshot {
@@ -92,10 +85,7 @@ describe("buildCycleBatch — arm shapes", () => {
     expect(batch[0]).toContain(`address:0xa`);
   });
 
-  test("demotePrimary → unpin first, then float off, workspace move to satellite", () => {
-    // Hyprland's `pin` dispatch only accepts floating windows and warns
-    // ("Window does not qualify to be pinned") on tiled ones — so the unpin
-    // must fire BEFORE `float off`, while the window is still floating.
+  test("demotePrimary → unpin before float off, then move to the satellite, because Hyprland only unpins a floating window and warns that a tiled one does not qualify", () => {
     const p = primaryPip({ address: "0xa" });
     const batch = buildCycleBatch(
       { kind: "demotePrimary", pip: p },
@@ -117,8 +107,8 @@ describe("buildCycleBatch — arm shapes", () => {
     ).toBe(true);
   });
 
-  test("promoteSecondary → float on, workspace move to primary, resize + move-exact + pin on", () => {
-    const s = pip({ address: "0xa" });
+  test("promoteSecondary → float on first, before the workspace move, because floating a window after it joins another tile tree can be silently dropped; then resize, move, pin", () => {
+    const s = secondaryPip({ address: "0xa" });
     const batch = buildCycleBatch(
       { kind: "promoteSecondary", pip: s },
       PRIMARY,
@@ -149,8 +139,8 @@ describe("buildCycleBatch — arm shapes", () => {
     ).toBe(true);
   });
 
-  test("swap → promote's dispatches appear before demote's", () => {
-    const promote = pip({ address: "0xnew" });
+  test("swap → promote's dispatches come before demote's, so the corner is right in the frame you see", () => {
+    const promote = secondaryPip({ address: "0xnew" });
     const demote = primaryPip({ address: "0xold" });
     const batch = buildCycleBatch(
       { kind: "swap", promote, demote },
@@ -161,9 +151,6 @@ describe("buildCycleBatch — arm shapes", () => {
     const firstDemote = batch.findIndex((l) => l.includes(demote.address));
     expect(firstPromote).toBeGreaterThanOrEqual(0);
     expect(firstDemote).toBeGreaterThan(firstPromote);
-    // Demote lands as tiled on satellite: unpin, float off, workspace move
-    // (unpin comes first so the pin dispatch fires while the window is
-    // still floating — Hyprland warns on pin against tiled windows).
     const demoteLines = batch.filter((l) => l.includes(demote.address));
     expect(demoteLines[0]).toContain(`hl.dsp.window.pin`);
     expect(demoteLines[0]).toContain(`action = "off"`);
@@ -175,7 +162,7 @@ describe("buildCycleBatch — arm shapes", () => {
   });
 
   test("sweep with dock + tiles → tiles fire first, then dock", () => {
-    const primaryDock = pip({
+    const primaryDock = secondaryPip({
       address: "0xdock",
       floating: true,
       monitorId: PRIMARY.id,
@@ -184,7 +171,7 @@ describe("buildCycleBatch — arm shapes", () => {
       width: PIP_WIDTH,
       height: PIP_HEIGHT,
     });
-    const straySat = pip({
+    const straySat = secondaryPip({
       address: "0xstray",
       floating: true,
       monitorId: SATELLITE.id,
@@ -203,7 +190,7 @@ describe("buildCycleBatch — arm shapes", () => {
   });
 
   test("sweep on satellite-absent host → tiles land on primary's active workspace", () => {
-    const stray = pip({
+    const stray = secondaryPip({
       address: "0xa",
       floating: true,
       monitorId: PRIMARY.id,
@@ -222,7 +209,7 @@ describe("buildCycleBatch — arm shapes", () => {
   });
 
   test("unfullscreen with no displaced → unset then dock", () => {
-    const fs = pip({ address: "0xa", fullscreen: true });
+    const fs = secondaryPip({ address: "0xa", fullscreen: true });
     const batch = buildCycleBatch(
       { kind: "unfullscreen", pip: fs, displaced: null },
       PRIMARY,
@@ -241,7 +228,7 @@ describe("buildCycleBatch — arm shapes", () => {
   });
 
   test("unfullscreen with displaced → unset + dock target, then tile the displaced Primary", () => {
-    const fs = pip({ address: "0xnew", fullscreen: true });
+    const fs = secondaryPip({ address: "0xnew", fullscreen: true });
     const displaced = primaryPip({ address: "0xold" });
     const batch = buildCycleBatch(
       { kind: "unfullscreen", pip: fs, displaced },
@@ -255,9 +242,6 @@ describe("buildCycleBatch — arm shapes", () => {
     expect(firstFs).toBeGreaterThanOrEqual(0);
     expect(firstDisplaced).toBeGreaterThan(firstFs);
     const displacedLines = batch.filter((l) => l.includes(displaced.address));
-    // Displaced Primary tiles as Secondary on the satellite. Unpin fires
-    // first, then `float off` — see the ordering rationale on
-    // "demotePrimary".
     expect(displacedLines[0]).toContain(`hl.dsp.window.pin`);
     expect(displacedLines[0]).toContain(`action = "off"`);
     expect(
@@ -284,7 +268,7 @@ describe("initial placement (on client-added)", () => {
     expect(placement).toEqual({ kind: "tiled", monitor: SATELLITE });
   });
 
-  test("second PiP on satellite-absent host → cascade floating on primary", () => {
+  test("second PiP on satellite-absent host → cascade floating on primary, so it is visible at once without a re-tile", () => {
     const placement = placementFor(PRIMARY, 1, null);
     expect(placement.kind).toBe("floating");
     if (placement.kind !== "floating") return;
@@ -293,7 +277,7 @@ describe("initial placement (on client-added)", () => {
   });
 
   test("floating placement batch emits float on, resize, move-exact, pin on", () => {
-    const client = pip({
+    const client = secondaryPip({
       address: "0xa",
       floating: false,
       workspaceId: PRIMARY.activeWorkspaceId,
@@ -326,11 +310,8 @@ describe("initial placement (on client-added)", () => {
     ).toBe(true);
   });
 
-  test("tiled placement batch emits unpin, then float off, then workspace move", () => {
-    // Unpin fires before `float off` so the pin dispatch runs against a
-    // still-floating window — Hyprland warns on pin dispatches against
-    // tiled windows.
-    const client = pip({
+  test("tiled placement batch emits unpin, then float off, then workspace move, so the unpin reaches a still-floating window", () => {
+    const client = secondaryPip({
       address: "0xa",
       floating: true,
       monitorId: PRIMARY.id,

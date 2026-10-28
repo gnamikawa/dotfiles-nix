@@ -1,0 +1,33 @@
+type Handler = (...args: unknown[]) => void;
+
+export const fakeHyprland = {
+  monitors: [] as unknown[],
+  clients: [] as unknown[],
+  cursor_position: null as { x: number; y: number } | null,
+  focusedClient: null as unknown,
+  handlers: new Map<string, Handler[]>(),
+  get_focused_client() {
+    return this.focusedClient;
+  },
+  connect(signal: string, handler: Handler) {
+    this.handlers.set(signal, [...(this.handlers.get(signal) ?? []), handler]);
+    return 0;
+  },
+  emit(signal: string, ...args: unknown[]) {
+    for (const handler of this.handlers.get(signal) ?? [])
+      handler(this, ...args);
+  },
+};
+
+export function resetFakeHyprland() {
+  fakeHyprland.monitors = [];
+  fakeHyprland.clients = [];
+  fakeHyprland.cursor_position = null;
+  fakeHyprland.focusedClient = null;
+  fakeHyprland.handlers = new Map();
+}
+
+export default {
+  get_default: () => fakeHyprland,
+  Fullscreen: { NONE: 0, MAXIMIZED: 1, FULLSCREEN: 2 },
+};

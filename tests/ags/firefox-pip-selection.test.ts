@@ -31,12 +31,7 @@ const SATELLITE: MonitorSnapshot = {
 const CORNER_X = PRIMARY.width - PIP_WIDTH - INSET;
 const CORNER_Y = BAR_HEIGHT + INSET;
 
-/**
- * Build a PipSnapshot with sensible defaults; only spell out the fields
- * that matter for the test at hand. Defaults produce a tiled Secondary
- * on the satellite output.
- */
-function pip(
+function secondaryPip(
   overrides: Partial<PipSnapshot> & { address: string },
 ): PipSnapshot {
   return {
@@ -52,11 +47,6 @@ function pip(
   };
 }
 
-/**
- * Build a Primary PiP — floating, on the primary output, at the exact
- * docked pose and canonical shape. Callers can override any single
- * field to test drift (e.g. an off-by-one Stray).
- */
 function primaryPip(
   overrides: Partial<PipSnapshot> & { address: string },
 ): PipSnapshot {
@@ -72,6 +62,16 @@ function primaryPip(
     ...overrides,
   };
 }
+
+describe("the Primary PiP corner", () => {
+  test("sits INSET below the bar's fixed height, because the monitor's reservedTop reads 0 while AGS starts", () => {
+    const docked = primaryPip({ address: "0xa" });
+    expect(docked.y).toBe(PRIMARY.y + 41 + 41);
+    expect(computeCycle([docked], PRIMARY, SATELLITE, null, null).kind).toBe(
+      "demotePrimary",
+    );
+  });
+});
 
 describe("computeCycle — noop and single-arm cases", () => {
   test("no pips → noop", () => {
@@ -97,7 +97,7 @@ describe("computeCycle — noop and single-arm cases", () => {
   });
 
   test("no Primary, one Secondary → promoteSecondary", () => {
-    const s = pip({ address: "0xa" });
+    const s = secondaryPip({ address: "0xa" });
     expect(computeCycle([s], PRIMARY, SATELLITE, null, null)).toEqual({
       kind: "promoteSecondary",
       pip: s,
@@ -106,7 +106,7 @@ describe("computeCycle — noop and single-arm cases", () => {
 
   test("Primary + Secondary → swap", () => {
     const p = primaryPip({ address: "0xa" });
-    const s = pip({ address: "0xb" });
+    const s = secondaryPip({ address: "0xb" });
     expect(computeCycle([p, s], PRIMARY, SATELLITE, null, null)).toEqual({
       kind: "swap",
       promote: s,
@@ -117,7 +117,7 @@ describe("computeCycle — noop and single-arm cases", () => {
 
 describe("computeCycle — Stray arms", () => {
   test("one Stray, empty corner → sweep docks stray to corner", () => {
-    const stray = pip({
+    const stray = secondaryPip({
       address: "0xa",
       floating: true,
       monitorId: PRIMARY.id,
@@ -135,7 +135,7 @@ describe("computeCycle — Stray arms", () => {
 
   test("Stray + Primary → sweep tiles stray, primary untouched", () => {
     const primary = primaryPip({ address: "0xa" });
-    const stray = pip({
+    const stray = secondaryPip({
       address: "0xb",
       floating: true,
       monitorId: PRIMARY.id,
@@ -154,7 +154,7 @@ describe("computeCycle — Stray arms", () => {
   });
 
   test("multiple Strays, empty corner → dock best, tile the rest", () => {
-    const upperLeft = pip({
+    const upperLeft = secondaryPip({
       address: "0xa",
       floating: true,
       monitorId: PRIMARY.id,
@@ -163,7 +163,7 @@ describe("computeCycle — Stray arms", () => {
       width: PIP_WIDTH,
       height: PIP_HEIGHT,
     });
-    const lowerRight = pip({
+    const lowerRight = secondaryPip({
       address: "0xb",
       floating: true,
       monitorId: PRIMARY.id,
@@ -185,10 +185,8 @@ describe("computeCycle — Stray arms", () => {
     expect(cycle.tile).toEqual([lowerRight]);
   });
 
-  test("a Primary drifted one pixel is treated as a Stray", () => {
-    // Floating + on primary + canonical shape, but off-by-one x — the
-    // exact-pose check rejects it. Empty corner → sweep docks it back.
-    const drifted = pip({
+  test("a Primary drifted one pixel is a Stray and gets docked back, because the compositor returns our integer poses exactly, so any difference is a real drift", () => {
+    const drifted = secondaryPip({
       address: "0xa",
       floating: true,
       monitorId: PRIMARY.id,
@@ -204,7 +202,7 @@ describe("computeCycle — Stray arms", () => {
 
 describe("computeCycle — Fullscreen arm", () => {
   test("Fullscreen PiP exists, no Primary → unfullscreen, no displaced", () => {
-    const fs = pip({ address: "0xa", fullscreen: true });
+    const fs = secondaryPip({ address: "0xa", fullscreen: true });
     expect(computeCycle([fs], PRIMARY, SATELLITE, null, null)).toEqual({
       kind: "unfullscreen",
       pip: fs,
@@ -213,7 +211,7 @@ describe("computeCycle — Fullscreen arm", () => {
   });
 
   test("Fullscreen PiP + Primary → unfullscreen displaces Primary", () => {
-    const fs = pip({ address: "0xa", fullscreen: true });
+    const fs = secondaryPip({ address: "0xa", fullscreen: true });
     const primary = primaryPip({ address: "0xb" });
     expect(computeCycle([fs, primary], PRIMARY, SATELLITE, null, null)).toEqual(
       {
@@ -225,8 +223,8 @@ describe("computeCycle — Fullscreen arm", () => {
   });
 
   test("Fullscreen wins even when Strays exist", () => {
-    const fs = pip({ address: "0xa", fullscreen: true });
-    const stray = pip({
+    const fs = secondaryPip({ address: "0xa", fullscreen: true });
+    const stray = secondaryPip({
       address: "0xb",
       floating: true,
       monitorId: PRIMARY.id,
@@ -242,13 +240,13 @@ describe("computeCycle — Fullscreen arm", () => {
 
 describe("computeCycle — pickBest priority tiers", () => {
   test("focused Secondary wins over an unfocused tiled first-in-order", () => {
-    const first = pip({
+    const first = secondaryPip({
       address: "0xa",
       monitorId: SATELLITE.id,
       x: SATELLITE.x,
       y: SATELLITE.y,
     });
-    const second = pip({
+    const second = secondaryPip({
       address: "0xb",
       monitorId: SATELLITE.id,
       x: SATELLITE.x + 800,
@@ -267,7 +265,7 @@ describe("computeCycle — pickBest priority tiers", () => {
   });
 
   test("cursor over a Secondary wins over the tiled first-in-order (no focus)", () => {
-    const first = pip({
+    const first = secondaryPip({
       address: "0xa",
       monitorId: SATELLITE.id,
       x: SATELLITE.x,
@@ -275,7 +273,7 @@ describe("computeCycle — pickBest priority tiers", () => {
       width: 800,
       height: 720,
     });
-    const second = pip({
+    const second = secondaryPip({
       address: "0xb",
       monitorId: SATELLITE.id,
       x: SATELLITE.x + 800,
@@ -292,20 +290,20 @@ describe("computeCycle — pickBest priority tiers", () => {
     expect(cycle.pip).toBe(second);
   });
 
-  test("no focus, no hover → L→R T→B: top row's leftmost wins", () => {
-    const bottomLeft = pip({
+  test("no focus, no hover → reading order picks the top row's leftmost, which rotates through the tiles because a demoted PiP joins the end", () => {
+    const bottomLeft = secondaryPip({
       address: "0xa",
       monitorId: SATELLITE.id,
       x: SATELLITE.x,
       y: SATELLITE.y + 720,
     });
-    const topLeft = pip({
+    const topLeft = secondaryPip({
       address: "0xb",
       monitorId: SATELLITE.id,
       x: SATELLITE.x,
       y: SATELLITE.y,
     });
-    const topRight = pip({
+    const topRight = secondaryPip({
       address: "0xc",
       monitorId: SATELLITE.id,
       x: SATELLITE.x + 800,
@@ -324,7 +322,7 @@ describe("computeCycle — pickBest priority tiers", () => {
   });
 
   test("focused non-pip drops through — hovered wins next", () => {
-    const first = pip({
+    const first = secondaryPip({
       address: "0xa",
       monitorId: SATELLITE.id,
       x: SATELLITE.x,
@@ -332,7 +330,7 @@ describe("computeCycle — pickBest priority tiers", () => {
       width: 800,
       height: 720,
     });
-    const second = pip({
+    const second = secondaryPip({
       address: "0xb",
       monitorId: SATELLITE.id,
       x: SATELLITE.x + 800,
