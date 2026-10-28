@@ -8,6 +8,7 @@ export default defineConfig({
     alias: [
       { find: /^gi:\/\/(\w+)(\?.*)?$/, replacement: `${stubs}/gi/$1.ts` },
       { find: /^ags$/, replacement: `${stubs}/ags.ts` },
+      { find: /^ags\/gtk4$/, replacement: `${stubs}/ags-gtk4.ts` },
     ],
   },
   test: {

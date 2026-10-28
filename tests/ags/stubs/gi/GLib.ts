@@ -26,7 +26,38 @@ export function pendingTimerCount() {
   return timers.size;
 }
 
+const idleQueue: Array<() => boolean> = [];
+
+export function runIdleCallbacks() {
+  for (const callback of idleQueue.splice(0)) callback();
+}
+
+export const fakeKeyFiles = new Map<string, Record<string, string>>();
+
+class KeyFile {
+  private entries: Record<string, string> = {};
+  load_from_file(path: string) {
+    const entries = fakeKeyFiles.get(path);
+    if (!entries) throw new Error(`no such file: ${path}`);
+    this.entries = entries;
+    return true;
+  }
+  get_string(group: string, key: string) {
+    const value = this.entries[`${group}/${key}`];
+    if (value === undefined) throw new Error(`no ${group}/${key}`);
+    return value;
+  }
+}
+
 export default {
+  KeyFile,
+  KeyFileFlags: { NONE: 0 },
+  PRIORITY_DEFAULT_IDLE: 200,
+  idle_add: (_priority: number, callback: () => boolean) => {
+    idleQueue.push(callback);
+    return idleQueue.length;
+  },
+  shell_parse_argv: (commandLine: string) => [true, commandLine.split(" ")],
   PRIORITY_DEFAULT: 0,
   SOURCE_REMOVE: false,
   SOURCE_CONTINUE: true,
