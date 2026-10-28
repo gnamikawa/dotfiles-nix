@@ -8,7 +8,7 @@
 }:
 
 let
-  # Wrap last: an `.override` after nixGL wrapping changes the hash but reaches no library.
+  # Wrap last. Overriding the wrapped package silently drops any Astal libraries it adds.
   agsPackage = config.lib.nixGL.wrap agsFull;
   sessionLockPackage = config.lib.nixGL.wrap sessionLock;
 in
