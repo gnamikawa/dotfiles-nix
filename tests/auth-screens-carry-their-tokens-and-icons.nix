@@ -14,6 +14,12 @@ let
         echo "as text with no file to resolve a relative import against, and every var(--ds-...) breaks."
         failed=1
       fi
+      otherRamps=$(grep -oE 'var\(--ds-[a-z]+' "$share/components/auth/style.css" | sort -u | grep -vxE 'var\(--ds-(amber|black)' || true)
+      if [ -n "$otherRamps" ]; then
+        echo "$otherRamps"
+        echo "$share: the auth screen takes every colour from Geist's amber ramp, because a second colour language read as noise."
+        failed=1
+      fi
       status=0
       grep -l '"currentColor"' "$share"/components/auth/icons/*.svg > offenders || status=$?
       if [ "$status" -gt 1 ]; then
