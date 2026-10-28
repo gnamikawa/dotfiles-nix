@@ -3,9 +3,13 @@ type Handler = (...args: unknown[]) => void;
 export const fakeHyprland = {
   monitors: [] as unknown[],
   clients: [] as unknown[],
+  focusedMonitor: null as unknown,
   cursor_position: null as { x: number; y: number } | null,
   focusedClient: null as unknown,
   handlers: new Map<string, Handler[]>(),
+  get_clients() {
+    return this.clients;
+  },
   get_focused_client() {
     return this.focusedClient;
   },
@@ -22,6 +26,7 @@ export const fakeHyprland = {
 export function resetFakeHyprland() {
   fakeHyprland.monitors = [];
   fakeHyprland.clients = [];
+  fakeHyprland.focusedMonitor = null;
   fakeHyprland.cursor_position = null;
   fakeHyprland.focusedClient = null;
   fakeHyprland.handlers = new Map();
