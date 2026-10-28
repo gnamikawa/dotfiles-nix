@@ -73,7 +73,7 @@
         agsPackages = ags.packages.${system};
       };
 
-      agsEventCoordinatorCheck = import ./packages/ags-event-coordinator-check.nix {
+      agsTests = import ./packages/ags-event-coordinator-check.nix {
         inherit pkgs;
       };
 
@@ -227,7 +227,7 @@
         inherit greeter;
         session-lock = sessionLock;
         ags-alias = agsAliasCheck;
-        ags-event-coordinator = agsEventCoordinatorCheck;
+        ags-tests = agsTests;
         # Fails `nix flake check` when any tracked file drifts from
         # treefmt's expected formatting.
         formatting = treefmtEval.config.build.check self;

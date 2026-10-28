@@ -1,25 +1,17 @@
-# ags-event-coordinator-check.nix — regression tests for burst coalescing and
-# preventing a second AGS event-coordinator run while one is already active.
+# ags-tests — runs every vitest file under tests/ags against the AGS shell
+# source. Both trees are copied whole rather than file by file: a hand-picked
+# list once left three of the seven test files silently unrun.
 
 { pkgs }:
 
 let
   inherit (pkgs) lib;
-  testFiles = lib.fileset.unions [
-    ../assets/home/.config/ags/common/event-coordinator.ts
-    ../assets/home/.config/ags/common/pw-dump.ts
-    ../assets/home/.config/ags/common/wifi-device.ts
-    ../tests/ags/event-coordinator.test.ts
-    ../tests/ags/window-context-wiring.test.ts
-    ../tests/ags/pw-dump.test.ts
-    ../tests/ags/wifi-device.test.ts
-    ../tests/ags/package.json
-    ../tests/ags/package-lock.json
-    ../tests/ags/vitest.config.ts
-  ];
   testSource = lib.fileset.toSource {
     root = ../.;
-    fileset = testFiles;
+    fileset = lib.fileset.unions [
+      ../assets/home/.config/ags
+      ../tests/ags
+    ];
   };
   npmSource = lib.fileset.toSource {
     root = ../tests/ags;
@@ -29,13 +21,13 @@ let
     ];
   };
   npmDependencies = pkgs.fetchNpmDeps {
-    name = "ags-event-coordinator-check-npm-deps";
+    name = "ags-tests-npm-deps";
     src = npmSource;
     hash = "sha256-1fFldoCPSQj+0CTTwLHCe6NSg80YpnvDOWFJSXdXmdk=";
   };
 in
 pkgs.buildNpmPackage {
-  pname = "ags-event-coordinator-check";
+  pname = "ags-tests";
   version = "1";
   src = testSource;
   npmRoot = "tests/ags";
