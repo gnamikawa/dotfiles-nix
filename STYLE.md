@@ -113,7 +113,10 @@ in this order and stop at the first match:
    `tests/host-facts.nix`, as a sentence that names the reason. Hyprland config
    behaviour goes in a busted spec under `tests/hyprland/`, which runs the real
    Lua against a recording `hl` stub. Shell script behaviour goes in a bats test
-   under `tests/shell/`.
+   under `tests/shell/`. AGS shell behaviour goes in a vitest test under
+   `tests/ags/`; imports of `gi://<Name>` and `ags` resolve to the recording
+   stubs in `tests/ags/stubs/`, so a module that talks to GTK can still be
+   tested in Node.
 3. It is a heavy decision — hard to reverse, surprising without context, and the
    result of a real trade-off: record it in an ADR, extending the area's
    existing ADR where one covers it.
