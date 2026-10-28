@@ -34,6 +34,7 @@
     };
   };
 
+  # A table of contents: each output points at the files that build it.
   outputs =
     {
       self,
@@ -47,189 +48,129 @@
     }:
     let
       system = "x86_64-linux";
+
+      # NUR supplies the Firefox add-ons. Shared by both modes: standalone
+      # takes it through `pkgs`, NixOS through `nixpkgs.overlays`.
+      overlays = [ nur.overlays.default ];
+
       pkgs = import nixpkgs {
-        inherit system;
+        inherit system overlays;
         # NixOS mode inherits this from the system; standalone must allow
         # unfree packages (vscode, obsidian, unrar, ...) itself.
         config.allowUnfree = true;
       };
-      constants = import ./constants;
 
-      # Repo-wide formatter, wired to `formatter.${system}` and the
-      # `formatting` flake check below.
+      constants = import ./constants;
+      agsPackages = ags.packages.${system};
       treefmtEval = treefmt-nix.lib.evalModule pkgs ./treefmt.nix;
 
-      # agsFull rather than the bare `ags`: it sets extraPackages at
-      # construction (every Astal library plus libadwaita), so no `.override`
-      # is applied after nixGL wrapping — the silent-drop failure of #37.
-      agsFull = ags.packages.${system}.agsFull;
-
-      geistdesign = import ./packages/geistdesign.nix {
-        inherit pkgs constants;
-      };
-
-      agsAliasCheck = import ./packages/ags-alias-check.nix {
-        inherit pkgs geistdesign;
-        agsPackages = ags.packages.${system};
-      };
-
-      agsTests = import ./packages/ags-event-coordinator-check.nix {
-        inherit pkgs;
-      };
-
-      # The login screen, built rather than run from source. system-nix
-      # consumes this output and decides how it is launched (issue #38).
+      geistdesign = import ./packages/geistdesign.nix { inherit pkgs constants; };
       greeter = import ./packages/greeter.nix {
-        inherit pkgs constants geistdesign;
-        agsPackages = ags.packages.${system};
+        inherit
+          pkgs
+          constants
+          geistdesign
+          agsPackages
+          ;
       };
-
-      # The user-session lock is packaged separately from both the greetd
-      # greeter and the persistent AGS shell. Both hosts now use it; Hyprlock
-      # has been fully retired.
       sessionLock = import ./packages/session-lock.nix {
-        inherit pkgs constants geistdesign;
-        agsPackages = ags.packages.${system};
+        inherit
+          pkgs
+          constants
+          geistdesign
+          agsPackages
+          ;
       };
 
-      # Shared settings for the standalone (non-NixOS) profiles.
-      standaloneModule =
-        { ... }:
-        {
-          nixpkgs.overlays = [ nur.overlays.default ];
-          targets.genericLinux.enable = true;
-        };
+      # Values every module receives, in both modes. agsFull rather than the
+      # bare `ags`: it sets extraPackages at construction (every Astal library
+      # plus libadwaita), so no `.override` is applied after nixGL wrapping —
+      # the silent-drop failure of #37.
+      moduleArgs = {
+        inherit
+          constants
+          geistdesign
+          sessionLock
+          nixgl
+          ;
+        inherit (agsPackages) agsFull;
+      };
 
-      # Wrap GUI packages so they can use the host's GL drivers. Both
-      # graphical profiles need this; the terminal profile ships no GUI
-      # package.
-      nixGLModule =
-        { ... }:
-        {
-          targets.genericLinux.nixGL.packages = nixgl.packages;
-          targets.genericLinux.nixGL.defaultWrapper = "mesa";
-        };
-
+      # A standalone (non-NixOS) setup: the given profile and modules, on a
+      # distribution other than NixOS.
       standalone =
         modules:
         home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
-          modules = modules ++ [ standaloneModule ];
-          extraSpecialArgs = {
-            inherit constants;
-            inherit nur;
-            inherit agsFull;
-            inherit geistdesign;
-            inherit sessionLock;
-          };
+          modules = modules ++ [ ./modules/generic-linux.nix ];
+          extraSpecialArgs = moduleArgs;
         };
     in
     {
-      # The repository's first package output. It exists because the greeter is
-      # the one surface outside the user session: it runs as its own system
-      # user, under greetd, from system-nix — which cannot import a
-      # home-manager module and must be handed a bin instead.
+      # The greeter is the one surface outside the user session: it runs as
+      # its own system user, under greetd, from system-nix — which cannot
+      # import a home-manager module and must be handed a bin instead.
       packages.${system} = {
         inherit greeter geistdesign;
         session-lock = sessionLock;
       };
 
-      # `nix fmt` in this repo. The wrapper knows every formatter declared
-      # in ./treefmt.nix; the pre-commit hook calls it in --ci mode.
+      # `nix fmt` in this repo; the pre-commit hook calls it in --ci mode.
       formatter.${system} = treefmtEval.config.build.wrapper;
 
+      # What system-nix imports. The host directory chooses its own profile;
+      # a host without a directory here fails at evaluation on purpose.
       nixosModules.default =
         { config, ... }:
         {
-          nixpkgs.overlays = [ nur.overlays.default ];
-          home-manager.users."genzo" = {
-            imports = [
-              # The host directory chooses its own profile. A host without a
-              # directory here fails at evaluation on purpose.
-              (./hosts + "/${config.networking.hostName}")
-            ];
-          };
-          home-manager.extraSpecialArgs = {
-            inherit constants;
-            inherit nur;
-            inherit agsFull;
-            inherit geistdesign;
-            inherit sessionLock;
-          };
+          nixpkgs.overlays = overlays;
+          home-manager.users."genzo".imports = [ (./hosts + "/${config.networking.hostName}") ];
+          home-manager.extraSpecialArgs = moduleArgs;
         };
 
-      # Standalone profiles for non-NixOS distributions (e.g. Debian), named
-      # for what each one owns (issue #43).
+      # Standalone profiles for non-NixOS distributions (e.g. Debian). The
+      # graphical ones add nixGL so their GUI packages find the host's drivers.
       homeConfigurations = {
-        # Applications only, for a distribution that owns its own desktop.
+        "genzo-terminal" = standalone [ ./profiles/terminal.nix ];
         "genzo-apps" = standalone [
           ./profiles/apps.nix
-          nixGLModule
+          ./modules/nixgl.nix
         ];
-
-        # The full graphical session, belonging to no host.
         "genzo-graphical-session" = standalone [
           ./profiles/graphical-session.nix
-          nixGLModule
+          ./modules/nixgl.nix
         ];
 
-        "genzo-terminal" = standalone [ ./profiles/terminal.nix ];
-
-        # Default alias: `home-manager switch --flake .` on the `genzo`
-        # account falls through to homeConfigurations.<user>, which resolves
-        # here. The full graphical session is the default; the smaller
-        # apps/terminal profiles opt in by explicit name.
+        # `home-manager switch --flake .` on the `genzo` account falls
+        # through to homeConfigurations.<user>, which resolves here.
         "genzo" = self.homeConfigurations."genzo-graphical-session";
       };
 
-      # Development environments (see CONTEXT.md): self-sufficient devShells
-      # layered over the ambient layer by direnv. Each file under devshells/
-      # exports mkShell arguments; combos that must compile against each
-      # other's libraries are pre-merged here via inputsFrom — casual combos
-      # stack as `use flake dotfiles#<env>` lines in a project .envrc instead.
+      # Development environments (see CONTEXT.md), one complete shell per
+      # file under devshells/, named after the file.
       devShells.${system} =
-        let
-          shellArgs = name: import (./devshells + "/${name}.nix") pkgs;
-          mkNamed = name: pkgs.mkShell ({ name = "dotfiles-${name}"; } // shellArgs name);
-          catalog = nixpkgs.lib.genAttrs [
-            "default"
-            "cpp"
-            "rust"
-            "go"
-            "node"
-            "python"
-            "java"
-            "cuda"
-          ] mkNamed;
-        in
-        catalog
-        // {
-          # cuda listed first so its pinned gcc wins PATH order over cpp's.
-          cpp-cuda = pkgs.mkShell {
-            name = "dotfiles-cpp-cuda";
-            inputsFrom = [
-              catalog.cuda
-              catalog.cpp
-            ];
-          };
-        };
+        ./devshells
+        |> builtins.readDir
+        |> builtins.attrNames
+        |> map (file: {
+          name = nixpkgs.lib.removeSuffix ".nix" file;
+          value = import (./devshells + "/${file}") pkgs;
+        })
+        |> builtins.listToAttrs;
 
-      # Keep the standalone profiles from rotting: `nix flake check` builds all
-      # three activation packages. NixOS-module mode is covered by system-nix's
-      # VM tests instead (docs/adr/0002).
+      # Standalone mode is invisible to system-nix, so its setups are built
+      # here; NixOS-module mode is covered by system-nix's VM tests instead
+      # (docs/adr/0002).
       checks.${system} = {
+        home-terminal = self.homeConfigurations."genzo-terminal".activationPackage;
         home-apps = self.homeConfigurations."genzo-apps".activationPackage;
         home-graphical-session = self.homeConfigurations."genzo-graphical-session".activationPackage;
-        home-terminal = self.homeConfigurations."genzo-terminal".activationPackage;
-        # Catches a greeter that will not bundle — a .tsx typo, a bad import —
-        # before it reaches a machine. Runtime throws are caught instead by
-        # system-nix's VM test, which boots the greeter and logs in through it.
+        # Catches a greeter or lock screen that will not bundle — a .tsx typo,
+        # a bad import — before it reaches a machine.
         inherit greeter;
         session-lock = sessionLock;
-        ags-alias = agsAliasCheck;
-        ags-tests = agsTests;
-        # Fails `nix flake check` when any tracked file drifts from
-        # treefmt's expected formatting.
+        ags-alias = import ./tests/ags-alias.nix { inherit pkgs geistdesign agsPackages; };
+        ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
         formatting = treefmtEval.config.build.check self;
       };
     };

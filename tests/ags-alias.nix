@@ -1,4 +1,4 @@
-# ags-alias-check.nix — proves AGS resolves the geistdesign tsconfig alias
+# ags-alias — proves AGS resolves the geistdesign tsconfig alias
 # during bundling. The session is live-run, so this build is the regression
 # gate for its one generated import.
 

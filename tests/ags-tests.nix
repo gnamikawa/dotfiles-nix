@@ -10,14 +10,14 @@ let
     root = ../.;
     fileset = lib.fileset.unions [
       ../assets/home/.config/ags
-      ../tests/ags
+      ./ags
     ];
   };
   npmSource = lib.fileset.toSource {
-    root = ../tests/ags;
+    root = ./ags;
     fileset = lib.fileset.unions [
-      ../tests/ags/package.json
-      ../tests/ags/package-lock.json
+      ./ags/package.json
+      ./ags/package-lock.json
     ];
   };
   npmDependencies = pkgs.fetchNpmDeps {

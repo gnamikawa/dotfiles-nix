@@ -1,5 +1,7 @@
 # Go environment.
-pkgs: {
+pkgs:
+pkgs.mkShell {
+  name = "dotfiles-go";
   packages = with pkgs; [
     go
     gopls

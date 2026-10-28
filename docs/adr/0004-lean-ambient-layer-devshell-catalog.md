@@ -37,12 +37,12 @@ Why this shape:
   are deliberately out of scope — root gets the base system only; plain
   `sudo <cmd>` already inherits the caller's PATH, NixOS setting no
   `secure_path`.
-- Each catalog file exports plain mkShell arguments, so environments compose two
-  ways: predefined merges via `inputsFrom` where builds must see both toolchains
-  (`cpp-cuda` — also required because nvcc rejects host compilers newer than it
-  supports, so `cuda` pins its own gcc), and ad-hoc stacking of
-  `use flake dotfiles#<env>` lines in a project `.envrc`, where the last layer
-  wins on scalar build variables.
+- Each catalog file is one complete shell, named after its file, so environments
+  compose two ways: pre-merged files that combine others via `inputsFrom` where
+  builds must see both toolchains (`cpp-cuda.nix` — also required because nvcc
+  rejects host compilers newer than it supports, so `cuda` pins its own gcc),
+  and ad-hoc stacking of `use flake dotfiles#<env>` lines in a project `.envrc`,
+  where the last layer wins on scalar build variables.
 
 Consequences: system-nix keeps only its base system (hardware, devices, kernel,
 administration — including annotated guide-compatibility tools that must survive

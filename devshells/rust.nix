@@ -1,5 +1,7 @@
 # Rust environment.
-pkgs: {
+pkgs:
+pkgs.mkShell {
+  name = "dotfiles-rust";
   packages = with pkgs; [
     rustc
     cargo
