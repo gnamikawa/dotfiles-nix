@@ -1,23 +1,20 @@
 { pkgs, ... }:
-{
-  # Terminal-only tools — everything here must be useful on a headless box.
-  # Ambient layer (CONTEXT.md): no compilers, runtimes, or toolchains — those
-  # live in the devshells/ catalog as development environments.
-  home.packages = with pkgs; [
-
-    # ── System Monitors ───────────────────────────────────────────────────────
+let
+  systemMonitors = with pkgs; [
     htop
     bottom
+  ];
 
-    # ── Development ───────────────────────────────────────────────────────────
+  developmentTools = with pkgs; [
     nix-index
-    gh # GitHub CLI
+    gh
     shellcheck
     shfmt
     strace
     ltrace
+  ];
 
-    # ── Search & Files ────────────────────────────────────────────────────────
+  searchAndFiles = with pkgs; [
     fzf
     ripgrep
     bat
@@ -27,28 +24,39 @@
     stow
     moreutils
     rsync
+  ];
 
-    # ── Text & Data ───────────────────────────────────────────────────────────
-    jq # JSON processor
-    yq # YAML/TOML processor
+  structuredDataProcessors = with pkgs; [
+    jq
+    yq
+  ];
 
-    # ── Documents & Previews ──────────────────────────────────────────────────
+  documentsAndPreviews = with pkgs; [
     poppler-utils
     odt2txt
     ueberzug
     libcaca
     exiftool
+  ];
 
-    # ── Terminal Multiplexer ──────────────────────────────────────────────────
-    tmux
+  terminalMultiplexers = with pkgs; [ tmux ];
 
-    # ── Secrets ───────────────────────────────────────────────────────────────
-    gnupg
+  secrets = with pkgs; [ gnupg ];
 
-    # ── Etc ───────────────────────────────────────────────────────────────────
+  miscellaneous = with pkgs; [
     xclip
     fastfetch
     yt-dlp
-
   ];
+in
+{
+  home.packages =
+    systemMonitors
+    ++ developmentTools
+    ++ searchAndFiles
+    ++ structuredDataProcessors
+    ++ documentsAndPreviews
+    ++ terminalMultiplexers
+    ++ secrets
+    ++ miscellaneous;
 }
