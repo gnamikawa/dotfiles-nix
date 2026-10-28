@@ -1,28 +1,29 @@
 { pkgs, ... }:
-{
-  home.packages = with pkgs; [
-
-    # ── Core GNU Userspace ────────────────────────────────────────────────────
+let
+  coreGnuUserspace = with pkgs; [
     coreutils
     findutils
     gnugrep
     gnused
     gawk
     diffutils
+  ];
 
-    # ── Shell Utilities ───────────────────────────────────────────────────────
+  shellUtilities = with pkgs; [
     bash
     less
     which
     tree
+  ];
 
-    # ── Process & System Tools ────────────────────────────────────────────────
+  processAndSystemTools = with pkgs; [
     procps
     psmisc
     util-linux
     sysstat
+  ];
 
-    # ── Networking ────────────────────────────────────────────────────────────
+  networking = with pkgs; [
     iproute2
     iputils
     inetutils
@@ -32,8 +33,9 @@
     curl
     bind
     whois
+  ];
 
-    # ── Compression & Archives ────────────────────────────────────────────────
+  compressionAndArchives = with pkgs; [
     gzip
     bzip2
     xz
@@ -41,34 +43,48 @@
     unzip
     cpio
     gnutar
+  ];
 
-    # ── Filesystems & Disks ───────────────────────────────────────────────────
+  filesystemsAndDisks = with pkgs; [
     e2fsprogs
     dosfstools
     parted
     hdparm
     usbutils
     lsof
+  ];
 
-    # ── Editors & Text ────────────────────────────────────────────────────────
+  editorsAndText = with pkgs; [
     vim
     ed
     patch
     vscode
     claude-code
     codex
+  ];
 
-    # ── Misc ──────────────────────────────────────────────────────────────────
+  miscellaneous = with pkgs; [
     bc
     time
     man-db
+  ];
 
-    # ── Guide compatibility (CONTEXT.md) ──────────────────────────────────────
-    # Kept because external documentation assumes them, not for habitual use.
+  guideCompatibilityTools = with pkgs; [
     perl
     dash
     diffstat
     patchutils
-
   ];
+in
+{
+  home.packages =
+    coreGnuUserspace
+    ++ shellUtilities
+    ++ processAndSystemTools
+    ++ networking
+    ++ compressionAndArchives
+    ++ filesystemsAndDisks
+    ++ editorsAndText
+    ++ miscellaneous
+    ++ guideCompatibilityTools;
 }
