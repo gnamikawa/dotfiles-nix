@@ -54,6 +54,11 @@ let
         lib.hasInfix "Hidden=true" config.xdg.configFile."autostart/org.fcitx.Fcitx5.desktop".text;
     };
 
+    neovim = {
+      "Neovim runs inside an FHS environment, because Mason, luarocks and treesitter install prebuilt binaries that need the standard /lib64 loader" =
+        config.home.packages |> lib.any (package: lib.getName package == "nvim" && package ? env);
+    };
+
     qt = {
       "Qt follows the GTK theme through the gtk3 platform theme, so Qt apps need no styling of their own" =
         config.qt.platformTheme.name == "gtk3";
