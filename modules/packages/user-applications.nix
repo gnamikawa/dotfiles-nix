@@ -27,7 +27,9 @@
       # ── Creative & Media ──────────────────────────────────────────────────
       krita
       blender
-      pureref # Reference image board
+      # Network blocked so PureRef cannot reach pureref.com; images dragged in
+      # from a browser URL no longer load, local files still do.
+      (pureref.override { blockNetwork = true; }) # Reference image board
       mpv
       audacity
 
