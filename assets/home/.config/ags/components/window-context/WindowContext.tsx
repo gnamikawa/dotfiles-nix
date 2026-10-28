@@ -1,6 +1,7 @@
 import { createBinding, createComputed, createEffect, With } from "ags";
 import { Gtk } from "ags/gtk4";
 import AstalHyprland from "gi://AstalHyprland";
+import { onClickRelease } from "../../common/click";
 import {
   audio,
   audioStreamIndex,
@@ -14,12 +15,6 @@ import {
 } from "../../common/window-context";
 
 const hyprland = AstalHyprland.get_default();
-
-function attachClick(self: Gtk.Widget, cb: () => void) {
-  const gesture = new Gtk.GestureClick();
-  gesture.connect("released", () => cb());
-  self.add_controller(gesture);
-}
 
 export default function WindowContext() {
   const speakers = createBinding(audio, "speakers");
@@ -116,7 +111,7 @@ export default function WindowContext() {
                     sp.id === d.currentTargetId ? "current" : ""
                   }`}
                   $={(self) => {
-                    attachClick(self, () => {
+                    onClickRelease(self, () => {
                       for (const stream of d.matching) {
                         stream.set_target_endpoint(sp);
                       }
