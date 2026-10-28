@@ -101,7 +101,8 @@
         };
 
       # Wrap GUI packages so they can use the host's GL drivers. Both
-      # graphical profiles need this; genzo-terminal ships no GUI package.
+      # graphical profiles need this; the terminal profile ships no GUI
+      # package.
       nixGLModule =
         { ... }:
         {
@@ -122,15 +123,6 @@
             inherit sessionLock;
           };
         };
-
-      # Module set for the full desktop, factored out so genzo-personal can
-      # layer on top without restating it.
-      desktopModules = [
-        ./modules
-        ./modules/ags.nix
-        ./modules/ags-session-lock.nix
-        nixGLModule
-      ];
     in
     {
       # The repository's first package output. It exists because the greeter is
@@ -152,9 +144,8 @@
           nixpkgs.overlays = [ nur.overlays.default ];
           home-manager.users."genzo" = {
             imports = [
-              ./modules
-              # Host-specific configuration; a host without a directory here
-              # fails at evaluation on purpose.
+              # The host directory chooses its own profile. A host without a
+              # directory here fails at evaluation on purpose.
               (./hosts + "/${config.networking.hostName}")
             ];
           };
@@ -171,29 +162,24 @@
       # for what each one owns (issue #43).
       homeConfigurations = {
         # Applications only, for a distribution that owns its own desktop.
-        # Renamed from genzo-graphical, which imported ./modules wholesale and
-        # so shipped a competing session onto such a machine.
         "genzo-apps" = standalone [
-          ./modules/apps.nix
+          ./profiles/apps.nix
           nixGLModule
         ];
 
-        # The full desktop, belonging to no host. Seeded with AGS rather than
-        # waybar: nothing depends on this profile yet, so there is no reason to
-        # start it on a surface being deleted.
-        "genzo-desktop" = standalone desktopModules;
+        # The full graphical session, belonging to no host.
+        "genzo-graphical-session" = standalone [
+          ./profiles/graphical-session.nix
+          nixGLModule
+        ];
 
-        # Personal profile — genzo-desktop plus games and other things that
-        # only belong on a personal account.
-        "genzo-personal" = standalone (desktopModules ++ [ ./modules/personal.nix ]);
-
-        "genzo-terminal" = standalone [ ./modules/terminal.nix ];
+        "genzo-terminal" = standalone [ ./profiles/terminal.nix ];
 
         # Default alias: `home-manager switch --flake .` on the `genzo`
         # account falls through to homeConfigurations.<user>, which resolves
-        # here. Personal is the daily driver; the smaller desktop/apps/terminal
-        # profiles opt in by explicit name.
-        "genzo" = self.homeConfigurations."genzo-personal";
+        # here. The full graphical session is the default; the smaller
+        # apps/terminal profiles opt in by explicit name.
+        "genzo" = self.homeConfigurations."genzo-graphical-session";
       };
 
       # Development environments (see CONTEXT.md): self-sufficient devShells
@@ -233,8 +219,7 @@
       # VM tests instead (docs/adr/0002).
       checks.${system} = {
         home-apps = self.homeConfigurations."genzo-apps".activationPackage;
-        home-desktop = self.homeConfigurations."genzo-desktop".activationPackage;
-        home-personal = self.homeConfigurations."genzo-personal".activationPackage;
+        home-graphical-session = self.homeConfigurations."genzo-graphical-session".activationPackage;
         home-terminal = self.homeConfigurations."genzo-terminal".activationPackage;
         # Catches a greeter that will not bundle — a .tsx typo, a bad import —
         # before it reaches a machine. Runtime throws are caught instead by

@@ -81,6 +81,10 @@
     enable = true;
     userDirs = {
       enable = true;
+      # Pinned to the legacy default (`true`) so the home-manager 26.05
+      # default-change warning stops firing without adopting the new `false`
+      # default.
+      setSessionVariables = true;
       createDirectories = true;
       desktop = "${config.home.homeDirectory}/Desktop";
       documents = "${config.home.homeDirectory}/Documents";
