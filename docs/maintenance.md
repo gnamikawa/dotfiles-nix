@@ -66,6 +66,12 @@ string, not an out-of-store path) — regardless of the module's own line count.
 live-edit benefit `assets/` exists to provide, and belongs beside the module
 that reads it instead.
 
+## Lucide icon version
+
+The Lucide icon set in the Geist design package is pinned to one release. Bump
+it only together with a design review of the glyphs that release adds or
+removes.
+
 ## Generated slices
 
 Computed slices (ADR-0005) are emitted to `~/.config/generated/<app>/…` (e.g.
