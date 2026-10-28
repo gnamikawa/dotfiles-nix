@@ -14,6 +14,13 @@ let
   discordUnit = config.systemd.user.services.discord.Unit |> lib.mapAttrs (_: unitSetting);
 
   facts = {
+    "default development environment" = {
+      "Only the first interactive shell in a process tree adds the default development environment, so a project that shadowed or dropped it keeps that arrangement in subshells" =
+        lib.hasInfix ''if [ -z "''${DEFAULT_DEV_ENV-}" ]'' config.programs.bash.initExtra;
+      "A project drops the default development environment with one .envrc line, drop_default_env" =
+        lib.hasInfix "drop_default_env()" config.programs.direnv.stdlib;
+    };
+
     discord = {
       "Discord starts minimized, so its main window never opens at login" =
         lib.hasSuffix "--start-minimized" discordService.ExecStart;
@@ -40,6 +47,16 @@ let
         config.dconf.settings."org/gnome/desktop/interface".color-scheme == "prefer-dark";
       "GTK 4 is pinned to the GTK 3 theme, because Home Manager 26.05 warns about its changed default otherwise" =
         config.gtk.gtk4.theme == config.gtk.theme;
+    };
+
+    fcitx5 = {
+      "The fcitx5 autostart entry is hidden, because it races fcitx5-daemon.service and the loser exits with \"Is there another fcitx already running?\"" =
+        lib.hasInfix "Hidden=true" config.xdg.configFile."autostart/org.fcitx.Fcitx5.desktop".text;
+    };
+
+    qt = {
+      "Qt follows the GTK theme through the gtk3 platform theme, so Qt apps need no styling of their own" =
+        config.qt.platformTheme.name == "gtk3";
     };
 
     theme = {
