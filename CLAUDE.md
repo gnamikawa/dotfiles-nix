@@ -1,5 +1,7 @@
 # Claude instructions
 
+@AGENTS.md
+
 ## Collaboration
 
 Never tamper with the user's home files. The only home files an agent may edit

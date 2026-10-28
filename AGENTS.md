@@ -58,5 +58,23 @@ NixOS consumer. See `docs/agents/domain.md`.
 
 ### Coding style
 
-Repository coding style — pipe-operator preference and multi-line argument
-handling. See `STYLE.md`.
+Repository coding style — pipe-operator preference, multi-line argument
+handling, and comments. See `STYLE.md`. Its comment rule (§3) replaces any
+global "docstring on every named function" rule while working in this
+repository.
+
+## Where to find why
+
+The code carries no comments explaining itself. Before changing something whose
+reason is unclear, look in this order:
+
+1. `CONTEXT.md` — what a term means.
+2. The tests (`tests/`, and the `checks` in `flake.nix`) — what must stay true,
+   and why. A failing test's name is the explanation you need: fix the code, or
+   change the test only if the reason it states no longer holds.
+3. `docs/adr/` — decisions and the alternatives they beat.
+4. `STYLE.md` and `docs/maintenance.md` — standing rules.
+5. Git history — `git log -- <file>` for a file,
+   `git log -L <start>,<end>:<file>` or `git log -L :<funcname>:<file>` for a
+   line range or function, and `git log -S<string>` for when a piece of text
+   appeared or disappeared.

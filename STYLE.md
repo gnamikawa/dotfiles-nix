@@ -1,7 +1,7 @@
 # Coding style
 
-Applies to every `.nix` file authored in this repository, except where a section
-declares its own scope.
+Applies to every file authored in this repository. Sections 1 and 2 cover `.nix`
+files only.
 
 ## 1. Function composition: use `|>`
 
@@ -68,18 +68,52 @@ multi-line argument and pass the name.
 Single-argument calls are untouched — `stdenv.mkDerivation { … }` and
 `pkgs.writeTextFile { … }` stay in their idiomatic attrset form.
 
-## 3. Docstrings on every named function
+## 3. Comments: the code describes itself
 
-Applies to every named function authored in this repository, in any language.
+Applies to every language. The reasons are recorded in
+`docs/adr/0015-self-describing-code.md`.
 
-Every named function must carry a docstring in that language's default format —
-TSDoc for TypeScript, JSDoc for JavaScript, PEP 257 for Python, godoc for Go,
-rustdoc for Rust, and a `#`-comment block above the binding for Nix. Public API
-surfaces first; the rule extends to every named function, including private
-helpers, methods, and named handlers. It does not apply to inline anonymous
-callbacks (`onClick={() => …}`, `.map(x => …)`, `useEffect(() => …)`).
+Comments go stale silently, and so does any prose that describes how the code
+currently works. Names, types and tests carry the meaning instead. When a name
+needs a comment to be understood, rename it or restructure the code.
 
-Code-smell corollary: if writing a docstring for a small named helper feels
-excessive, treat that friction as a signal the helper lacks a real reason to
-exist. Fix the structure — inline it, or promote it to something worth naming
-and describing — rather than skip the docstring.
+### Library code
+
+**Library code** is code whose callers live in another repository or another
+build output: the flake outputs system-nix consumes (`nixosModules`, `packages`,
+`devShells`) and the CSS and TypeScript that `packages/geistdesign.nix`
+generates. Each item of a library's public interface carries a docstring in the
+language's default format (TSDoc, JSDoc, a `#` block above a Nix binding). The
+docstring states the **contract** only: what goes in, what comes out, what is
+guaranteed. It names no other file, issue or ADR, and does not narrate how the
+code works.
+
+### Client code
+
+**Client code** is everything else, tests included. It carries only these
+comments:
+
+1. Lines a tool requires: shebangs, lint or type-check suppressions, license
+   headers.
+2. "Do not edit" markers inside generated output.
+3. A **trap warning**: one line beside code that looks wrong but is not, stating
+   the hazard. Write one only when no test can check the hazard.
+
+### Where the knowledge goes
+
+When writing code, or removing an existing comment, sort each piece of knowledge
+in this order and stop at the first match:
+
+1. It restates what the code already says: delete it.
+2. A machine can check it, or it is a light decision: write a **test as
+   documentation**. The test name is a full sentence stating the reason, and
+   `describe` blocks group tests by the `CONTEXT.md` term they concern.
+3. It is a heavy decision — hard to reverse, surprising without context, and the
+   result of a real trade-off: record it in an ADR, extending the area's
+   existing ADR where one covers it.
+4. It is history, or a light decision no test can check: write it in the commit
+   message, and keep that commit to the one file it explains so
+   `git log -- <file>` finds it.
+
+A commit that removes comments lists, in its message, where each removed piece
+of knowledge went, so a reviewer can confirm nothing was lost.
