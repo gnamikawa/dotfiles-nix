@@ -1,11 +1,6 @@
 { constants, pkgs, ... }:
 let
-  # Plugins come from nixpkgs so they move in lockstep with the yazi binary;
-  # hand-pinned copies drifted behind yazi's plugin API and broke at runtime.
-  # Upstream bookmarks.yazi still calls `ya.mgr_emit`, which yazi renamed to
-  # `ya.emit`. --replace-fail turns this into a build error once upstream
-  # fixes it, which is the cue to delete the override.
-  bookmarks = pkgs.yaziPlugins.bookmarks.overrideAttrs (old: {
+  bookmarksWithEmitRenamed = pkgs.yaziPlugins.bookmarks.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       substituteInPlace main.lua --replace-fail "ya.mgr_emit(" "ya.emit("
     '';
@@ -36,7 +31,6 @@ in
       })
 
       require("full-border"):setup({
-      	-- Available values: ui.Border.PLAIN, ui.Border.ROUNDED
       	type = ui.Border.ROUNDED,
       })
 
@@ -79,7 +73,7 @@ in
         restore
         compress
         ;
-      inherit bookmarks;
+      bookmarks = bookmarksWithEmitRenamed;
     };
 
     keymap = {
@@ -105,7 +99,6 @@ in
             desc = "Open the mount manager";
           }
 
-          # Restore plugin
           {
             on = "u";
             run = "plugin restore";
@@ -128,7 +121,6 @@ in
             desc = "Restore deleted files/folders (Interactive)";
           }
 
-          # Clipboard plugin
           {
             on = "y";
             run = [
@@ -141,7 +133,6 @@ in
             run = "plugin clipboard -- --action=paste";
           }
 
-          # Bookmarks plugin
           {
             on = "m";
             run = "plugin bookmarks save";
@@ -169,7 +160,6 @@ in
             desc = "Delete all bookmarks";
           }
 
-          # Compress plugin
           {
             on = [
               "c"
