@@ -4,8 +4,30 @@ let
   inherit (pkgs) lib;
 
   kittyConfig = config.programs.kitty.extraConfig;
+  unitSetting =
+    value:
+    value
+    |> lib.toList
+    |> map toString
+    |> lib.concatStringsSep " ";
+  discordService = config.systemd.user.services.discord.Service |> lib.mapAttrs (_: unitSetting);
+  discordUnit = config.systemd.user.services.discord.Unit |> lib.mapAttrs (_: unitSetting);
 
   facts = {
+    discord = {
+      "Discord starts minimized, so its main window never opens at login" =
+        lib.hasSuffix "--start-minimized" discordService.ExecStart;
+      "Discord is killed before every start and on every stop, because Flatpak runs it outside the unit and a new start would hand over to the old Discord and open its window" =
+        lib.hasInfix "flatpak kill" discordService.ExecStartPre
+        && discordService.ExecStop == discordService.ExecStartPre;
+      "Killing Discord before a start tolerates there being nothing to kill, which is the normal case at login" =
+        lib.hasPrefix "-" discordService.ExecStartPre;
+      "Discord retries a failed launch, because Flatpak sometimes refuses to start it while login is still mounting things, but stays quit after a kill (exit 137)" =
+        discordService.Restart == "on-failure" && discordService.RestartPreventExitStatus == "137";
+      "A host without the Discord Flatpak skips the unit instead of failing it" =
+        lib.hasSuffix "com.discordapp.Discord" discordUnit.ConditionPathExists;
+    };
+
     direnv = {
       "No module declares a Nix registry entry, because ~/.config/nix is a whole-directory asset and its registry.json holds the dotfiles alias that .envrc files use" =
         config.nix.registry == { };
