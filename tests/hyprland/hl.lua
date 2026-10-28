@@ -37,10 +37,16 @@ function stub.install(fakes)
 		commands = {},
 	}
 
+	local function append(list, entry)
+		table.insert(list, entry)
+		return entry
+	end
+
+	---@diagnostic disable-next-line: missing-fields
 	_G.hl = {
 		dsp = dispatcherPath(nil),
 		bind = function(keys, action, options)
-			table.insert(recorded.binds, { keys = keys, action = action, options = options or {} })
+			return append(recorded.binds, { keys = keys, action = action, options = options or {} })
 		end,
 		config = function(values)
 			mergeInto(recorded.config, values)
@@ -52,13 +58,13 @@ function stub.install(fakes)
 			table.insert(recorded.animations, definition)
 		end,
 		window_rule = function(rule)
-			table.insert(recorded.windowRules, rule)
+			return append(recorded.windowRules, rule)
 		end,
 		layer_rule = function(rule)
-			table.insert(recorded.layerRules, rule)
+			return append(recorded.layerRules, rule)
 		end,
 		workspace_rule = function(rule)
-			table.insert(recorded.workspaceRules, rule)
+			return append(recorded.workspaceRules, rule)
 		end,
 		monitor = function(rule)
 			table.insert(recorded.monitors, rule)
@@ -87,6 +93,7 @@ function stub.loadFromHomeIn(homeVariable, fakes)
 	local home = assert(os.getenv(homeVariable), homeVariable .. " is not set")
 	local recorded = stub.install(fakes)
 	local realGetenv = os.getenv
+	---@diagnostic disable-next-line: duplicate-set-field
 	os.getenv = function(name)
 		if name == "HOME" then
 			return home
