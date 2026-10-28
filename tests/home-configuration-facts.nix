@@ -13,7 +13,31 @@ let
   discordService = config.systemd.user.services.discord.Service |> lib.mapAttrs (_: unitSetting);
   discordUnit = config.systemd.user.services.discord.Unit |> lib.mapAttrs (_: unitSetting);
 
+  toolchainNames = [
+    "gcc"
+    "clang"
+    "clang-wrapper"
+    "rustc"
+    "cargo"
+    "go"
+    "nodejs"
+    "python3"
+    "lua"
+    "luarocks"
+    "openjdk"
+  ];
+  ambientToolchains =
+    config.home.packages
+    |> lib.filter (package: (package.outputName or "out") == "out")
+    |> map lib.getName
+    |> lib.filter (name: builtins.elem name toolchainNames);
+
   facts = {
+    "ambient layer" = {
+      "No compiler or language runtime is ambient, because those belong to development environments" =
+        ambientToolchains == [ ];
+    };
+
     "default development environment" = {
       "Only the first interactive shell in a process tree adds the default development environment, so a project that shadowed or dropped it keeps that arrangement in subshells" =
         lib.hasInfix ''if [ -z "''${DEFAULT_DEV_ENV-}" ]'' config.programs.bash.initExtra;

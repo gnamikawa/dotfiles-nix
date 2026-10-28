@@ -6,10 +6,21 @@ let
     withNodeJs = true;
   };
 
+  masonBuildToolchains = with pkgs; [
+    go
+    cargo
+    clang
+    nodejs_24
+    luarocks
+    lua5_1
+  ];
+
   nvim-fhs = pkgs.buildFHSEnv {
     name = "nvim";
     targetPkgs =
-      pkgs: with pkgs; [
+      pkgs:
+      masonBuildToolchains
+      ++ (with pkgs; [
         neovimWithLazyVimProviders
         icu
         stdenv.cc.cc.lib
@@ -21,7 +32,7 @@ let
         glibc
         libxml2
         libxcrypt
-      ];
+      ]);
     runScript = "nvim";
   };
 in
@@ -31,12 +42,7 @@ in
   };
   home.packages = with pkgs; [
     nvim-fhs
-    go
-    cargo
-    clang
-    nodejs_24
     unzip
-    luarocks
     fzf
     ripgrep
     ghostscript
@@ -47,7 +53,6 @@ in
     (config.lib.nixGL.wrap wezterm)
     (config.lib.nixGL.wrap ghostty)
     fd
-    lua5_1
     sqlite
     lazygit
     tree-sitter
