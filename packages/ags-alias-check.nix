@@ -15,14 +15,11 @@ pkgs.stdenv.mkDerivation {
   pname = "ags-geistdesign-alias-check";
   version = "1";
 
+  # The whole shell rather than a hand-picked list: app.tsx imports across
+  # the tree, and a list went stale once already when bar/ was removed.
   src = lib.fileset.toSource {
     root = ../assets/home/.config/ags;
-    fileset = lib.fileset.unions [
-      ../assets/home/.config/ags/app.tsx
-      ../assets/home/.config/ags/bar
-      ../assets/home/.config/ags/env.d.ts
-      ../assets/home/.config/ags/tsconfig.json
-    ];
+    fileset = ../assets/home/.config/ags;
   };
 
   nativeBuildInputs = [ agsPackages.agsFull ];
