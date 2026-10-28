@@ -95,6 +95,25 @@ let
         config.home.sessionVariables._JAVA_AWT_WM_NONREPARENTING == "1";
     };
 
+    hyprland = {
+      "Every host slice the Hyprland config dofile's exists, so a setup without a host directory still loads" =
+        [
+          "monitors"
+          "env"
+          "animations"
+          "binds-host"
+        ]
+        |> lib.all (slice: config.xdg.configFile ? "generated/hypr/${slice}.lua");
+    };
+
+    "session lock" = {
+      "The session lock never restarts itself, so a dead locker stays fail-closed until you recover it from a TTY" =
+        unitSetting config.systemd.user.services.genzo-session-lock.Service.Restart == "no";
+      "The session lock starts only on demand, through genzo-lock" =
+        !(config.systemd.user.services.genzo-session-lock ? Install)
+        || (config.systemd.user.services.genzo-session-lock.Install.WantedBy or [ ]) == [ ];
+    };
+
     kitty = {
       "kitty forgets its window size, because under Hyprland a tiled kitty saves itself as maximized and every new window then opens maximized" =
         config.programs.kitty.settings.remember_window_size == "no";
