@@ -7,6 +7,15 @@ export const VERBS = [
   { icon: "power", label: "Power off", command: `${SYSTEMCTL} poweroff` },
 ] as const;
 
+export function powerVerbForKey(
+  keyval: number,
+  keys: { F11: number; F12: number },
+): (typeof VERBS)[number] | undefined {
+  if (keyval === keys.F11) return VERBS[0];
+  if (keyval === keys.F12) return VERBS[1];
+  return undefined;
+}
+
 export function run(command: string) {
   try {
     GLib.spawn_command_line_async(command);

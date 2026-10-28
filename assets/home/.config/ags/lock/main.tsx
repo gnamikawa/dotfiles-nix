@@ -11,7 +11,7 @@ import lockCss from "./style.css";
 
 const sessionLock = SessionLock.Instance.new();
 type Surface = {
-  cover: Gtk.Widget;
+  coverOverMappedEntry: Gtk.Widget;
   dispose: () => void;
   interactive: boolean;
 };
@@ -20,34 +20,25 @@ const surfaces = new Map<Gdk.Monitor, Surface>();
 const controller = createLockController(() => sessionLock.unlock());
 let held = false;
 
-/**
- * Reconcile which lock surface is the interactive one after every
- * monitor-inventory change.
- *
- * Gtk4SessionLock does not destroy an assigned window when its output
- * disappears, so the lock surfaces are intersected with GDK's live
- * inventory (via {@link findPrimaryMonitor}'s `among` filter) to keep a
- * stale surface from retaining the interactive role.
- */
-function renderSurfaces() {
+function makeOnlyThePrimarysSurfaceInteractive() {
   const primary = findPrimaryMonitor(surfaces.keys());
   for (const [monitor, surface] of surfaces) {
     const shouldBeInteractive = monitor === primary;
     if (surface.interactive === shouldBeInteractive) continue;
-    surface.cover.set_visible(!shouldBeInteractive);
+    surface.coverOverMappedEntry.set_visible(!shouldBeInteractive);
     surface.interactive = shouldBeInteractive;
     if (shouldBeInteractive) controller.focus();
   }
 }
 
-/**
- * Release the application hold and quit.
- *
- * Acquisition failure can be reported both by the `failed` signal and by
- * `lock()`'s return value, so this is idempotent on the hold — releasing
- * a hold that isn't held would GLib-warn.
- */
-function quit() {
+function onNextIdle(callback: () => void) {
+  GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    callback();
+    return GLib.SOURCE_REMOVE;
+  });
+}
+
+function releaseHoldAndQuit() {
   if (held) {
     app.release();
     held = false;
@@ -56,37 +47,26 @@ function quit() {
 }
 
 sessionLock.connect("monitor", (_, monitor: Gdk.Monitor) => {
-  // Gtk4SessionLock requires a fresh window that has never been realized.
-  // Astal.Window is intentionally not used: it would create a layer surface.
-  // Gtk4SessionLock, not Gtk.Application, owns this window's Wayland
-  // lifecycle. Registering it as an application window makes GTK run normal
-  // toplevel-session cleanup after the output surface has already vanished,
-  // which crashes in gdk_wayland_toplevel_remove_from_session on hot-unplug.
+  // A plain Gtk.Window, never Astal.Window or an application window: those crash on output hot-unplug.
   const window = new Gtk.Window();
-  const cover = (<box class="lock-secondary" hexpand vexpand />) as Gtk.Widget;
+  const coverOverMappedEntry = (
+    <box class="lock-secondary" hexpand vexpand />
+  ) as Gtk.Widget;
   const auth = (<Auth controller={controller} />) as Gtk.Widget;
 
   const dispose = createRoot((dispose) => {
     const overlay = new Gtk.Overlay();
     overlay.set_child(auth);
-    overlay.add_overlay(cover);
+    overlay.add_overlay(coverOverMappedEntry);
     window.set_child(overlay);
     return dispose;
   });
-  // Every surface keeps a mapped password entry because Hyprland transfers
-  // keyboard focus with the pointer. Secondary presentation is an opaque
-  // cover, not an unmapped input subtree.
-  surfaces.set(monitor, { cover, dispose, interactive: false });
-  renderSurfaces();
+  surfaces.set(monitor, { coverOverMappedEntry, dispose, interactive: false });
+  makeOnlyThePrimarysSurfaceInteractive();
   window.connect("destroy", () => {
     dispose();
     surfaces.delete(monitor);
-    // GDK's monitor model finishes updating after the window teardown. If the
-    // primary disappeared, promote the new logical-origin/first survivor.
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      renderSurfaces();
-      return GLib.SOURCE_REMOVE;
-    });
+    onNextIdle(makeOnlyThePrimarysSurfaceInteractive);
   });
   sessionLock.assign_window_to_monitor(window, monitor);
 });
@@ -96,32 +76,23 @@ sessionLock.connect("locked", () => controller.acquired());
 sessionLock.connect("failed", () => {
   controller.acquisitionFailed();
   console.error("could not acquire the compositor lock");
-  quit();
+  releaseHoldAndQuit();
 });
 
 sessionLock.connect("unlocked", () => {
-  // This signal is synchronous and arrives before the library's queued
-  // Wayland unlock request is guaranteed to have reached the compositor.
-  // Keep the process held through an idle turn and a display round trip.
   controller.unlockSignalled();
-  GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+  // Quit only after a display round trip: the unlock request may not have reached the compositor yet.
+  onNextIdle(() => {
     Gdk.Display.get_default()?.sync();
     controller.unlockRoundtripCompleted();
-    quit();
-    return GLib.SOURCE_REMOVE;
+    releaseHoldAndQuit();
   });
 });
 
 app.start({
-  // A second invocation must independently reach Gtk4SessionLock so it can
-  // fail acquisition cleanly instead of being routed to the first AGS process.
+  // Unique per run, so a second lock fails acquisition itself instead of joining this process.
   instanceName: `genzo-session-lock-${Date.now()}`,
   css: `${authCss}\n${lockCss}`,
-  /**
-   * GTK-app entry: check `ext-session-lock-v1` support, wire the monitor
-   * inventory to {@link renderSurfaces}, hold the process, and call
-   * `sessionLock.lock()`.
-   */
   main() {
     if (!SessionLock.is_supported()) {
       console.error("compositor does not support ext-session-lock-v1");
@@ -130,25 +101,16 @@ app.start({
     }
 
     const monitors = Gdk.Display.get_default()?.get_monitors();
-    monitors?.connect("items-changed", () => {
-      // The inventory is updated before this signal, while session-lock
-      // surface bookkeeping can settle later in the same main-loop turn.
-      GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-        renderSurfaces();
-        return GLib.SOURCE_REMOVE;
-      });
-    });
+    monitors?.connect("items-changed", () =>
+      onNextIdle(makeOnlyThePrimarysSurfaceInteractive),
+    );
 
-    // Assigned windows are destroyed during unlock. The explicit hold keeps
-    // the process alive until the compositor round trip above has completed.
     app.hold();
     held = true;
     controller.acquire();
     if (!sessionLock.lock()) {
-      // `failed` may already have fired synchronously; the state machine makes
-      // this duplicate harmless.
       controller.acquisitionFailed();
-      quit();
+      releaseHoldAndQuit();
     }
   },
 });
