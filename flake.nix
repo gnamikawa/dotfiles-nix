@@ -144,6 +144,10 @@
           import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
             { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
+        home-configuration-facts = import ./tests/home-configuration-facts.nix {
+          inherit pkgs;
+          inherit (self.homeConfigurations."genzo-graphical-session") config;
+        };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
           inherit pkgs geistdesign;
         };
