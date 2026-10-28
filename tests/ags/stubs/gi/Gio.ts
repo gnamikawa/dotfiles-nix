@@ -21,23 +21,41 @@ function fakeFile(path: string) {
   };
 }
 
+export const launcherEnvironment = new Map<string, string>();
+
+class SubprocessLauncher {
+  private readonly flags: number;
+  constructor(options: { flags: number }) {
+    this.flags = options.flags;
+  }
+  setenv(variable: string, value: string) {
+    launcherEnvironment.set(variable, value);
+  }
+  spawnv(argv: string[]) {
+    return Subprocess.new(argv, this.flags);
+  }
+}
+
+const Subprocess = {
+  new: (argv: string[], flags: number) => {
+    spawnedSubprocesses.push({ argv, flags });
+    const stdout = fakeCommandOutput.get(argv.join(" ")) ?? "";
+    const self = {
+      communicate_utf8_async: (
+        _input: unknown,
+        _cancellable: unknown,
+        callback: (source: unknown, result: unknown) => void,
+      ) => queueMicrotask(() => callback(self, null)),
+      communicate_utf8_finish: () => [true, stdout, ""],
+    };
+    return self;
+  },
+};
+
 export default {
   SubprocessFlags,
-  Subprocess: {
-    new: (argv: string[], flags: number) => {
-      spawnedSubprocesses.push({ argv, flags });
-      const stdout = fakeCommandOutput.get(argv.join(" ")) ?? "";
-      const self = {
-        communicate_utf8_async: (
-          _input: unknown,
-          _cancellable: unknown,
-          callback: (source: unknown, result: unknown) => void,
-        ) => queueMicrotask(() => callback(self, null)),
-        communicate_utf8_finish: () => [true, stdout, ""],
-      };
-      return self;
-    },
-  },
+  SubprocessLauncher,
+  Subprocess,
   File: { new_for_path: fakeFile },
   FileIcon: { new: (file: { path: string }) => ({ iconPath: file.path }) },
 };

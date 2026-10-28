@@ -10,6 +10,10 @@ export const fakeHyprland = {
   get_clients() {
     return this.clients;
   },
+  get_monitors() {
+    return this.monitors;
+  },
+  disconnect() {},
   get_focused_client() {
     return this.focusedClient;
   },
