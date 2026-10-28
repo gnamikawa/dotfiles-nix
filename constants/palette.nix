@@ -1,33 +1,6 @@
-# Uses vercel's geist design system as a base
-# https://vercel.com/geist/colors
-#
-# Transcribed from the token stylesheet, pinned by content hash so the diff can
-# be re-run against the same bytes:
-# https://vercel.com/vc-ap-b3331f/_next/static/immutable/chunks/02y9t7j2e779d.css
-#
-# The theme name sits near the front of the path — palette.dark.colors.gray."400"
-# — rather than at the leaf. theme.nix's colorVariantGenerator maps over
-# palette.colors assuming the leaf *is* the value, so a theme level underneath
-# it would break the generator (#53).
-#
-# Geist publishes the ramps as integer HSL triples, not hex. The dark hexes
-# below carry more precision than that: converted back to integer HSL they land
-# bit-exactly on Geist's triples 69 times in 82, and one unit out in a single
-# component the rest of the time — they are evidently the values Geist's triples
-# were rounded *from*. No such source exists for light, whose only other
-# representation in the stylesheet is a superseded generation with different
-# colours entirely, so the light hexes are converted from the triples. They are
-# what a browser paints for those hsl() values, and may sit 1/255 per channel
-# from whatever hex Geist rounded to get them (#56).
 {
-  # Not a Geist colour and not theme-varying: a sentinel meaning "this surface
-  # is unstyled". It screams equally loudly in either theme, so it carries no
-  # theme level and there is no light counterpart to invent.
   debug = "#ff00ff";
 
-  # Geist declares these once, outside either theme block, and never overrides
-  # them — so they carry no theme level either. contrast-fg is the text laid
-  # over a saturated fill (a blue-700 button), white against both themes.
   black = "#000000";
   white = "#FFFFFF";
   contrast-fg = "#FFFFFF";
@@ -52,10 +25,6 @@
         "1000" = "#EDEDED";
       };
 
-      # Transcribed, never derived. The published scale is not monotonic — 800
-      # is less opaque than 700, the same deliberate dip the gray ramp has —
-      # so a color-mix() derivation would smooth it and get those steps
-      # silently wrong (#53).
       gray-alpha = {
         "100" = "#FFFFFF0F";
         "200" = "#FFFFFF17";
@@ -136,16 +105,6 @@
 
       purple = {
         "100" = "#221527";
-        # Was "#432155", which converts to hsl(279, 44%, 23%) — Geist's purple
-        # *300*, so this step held the next one's colour. That is not the hex
-        # on the line below: the two differ by one unit in two channels, which
-        # is finer than the integer HSL Geist publishes, so they are the same
-        # colour and the duplication went unseen. Geist's two generations of
-        # colour tokens disagree on the real 200: the current one resolves
-        # through integer-HSL indirection to hsl(281, 38%, 16%) = #2E1938,
-        # while the older literal hexes and their oklch twin both say #341142.
-        # We take the current generation — it wins the sRGB cascade, and every
-        # other value in this ramp already matches it (#53).
         "200" = "#2E1938";
         "300" = "#422154";
         "400" = "#4E2667";
@@ -171,12 +130,8 @@
       };
     };
 
-    # Default text. Geist writes the literal rather than aliasing white, so
-    # this is a transcription and not a reference.
     foreground = "#FFFFFF";
 
-    # Geist aliases these into the ramps, which is the design decision worth
-    # keeping: selection is the top of the gray ramp, its text the bottom.
     selection = colors.gray."1000";
     selection-text-color = colors.gray."100";
     link-color = colors.blue."900";
@@ -202,8 +157,6 @@
         "1000" = "#171717";
       };
 
-      # 200 and 400 are the same byte upstream, as 700/800 are in the gray ramp
-      # above. Transcribed as published.
       gray-alpha = {
         "100" = "#0000000D";
         "200" = "#00000014";

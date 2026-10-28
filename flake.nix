@@ -147,6 +147,7 @@
         auth-screens-carry-their-tokens-and-icons =
           import ./tests/auth-screens-carry-their-tokens-and-icons.nix
             { inherit pkgs greeter sessionLock; };
+        constants-facts = import ./tests/constants-facts.nix { inherit pkgs constants; };
         host-facts = import ./tests/host-facts.nix {
           inherit pkgs;
           hostConfigurations =

@@ -1,10 +1,3 @@
-# theme.nix — ours, not a transcription: Geist's role vocabulary laid over the
-# ramps in palette.nix. Ten roles for ten steps.
-#
-# Each theme is built by applying roleVocabulary to one theme's palette, so the
-# theme name lands near the front of the path (theme.dark.border.default.gray)
-# and colorVariantGenerator still sees a leaf that is the value.
-
 let
   palette = import ./palette.nix;
 
@@ -43,9 +36,6 @@ let
         primary = colorVariantGenerator "1000";
       };
 
-      # Geist keeps the opacity separate so consumers can apply the backdrop
-      # colour and its strength through their native properties. The colour's
-      # alias changes with the theme; the scalar itself does not.
       overlay.backdrop = {
         color = overlayBackdropColor;
         opacity = 0.8;
@@ -53,9 +43,6 @@ let
     };
 in
 {
-  # Named one theme at a time rather than mapped over palette: palette's top
-  # level also holds `debug` and the theme-invariant black/white/contrast-fg,
-  # which are not themes.
   dark = roleVocabulary palette.dark "var(--ds-background-200)";
   light = roleVocabulary palette.light "var(--ds-gray-100)";
 }

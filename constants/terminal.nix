@@ -1,12 +1,3 @@
-# terminal.nix — ours, not a transcription: kitty's 16 ANSI slots mapped onto
-# the role vocabulary. Geist publishes no ANSI palette, so this block has no
-# upstream counterpart to diff against, which is why it does not belong in a
-# file meant to diff against Geist (#53). Lifted out of theme.nix unchanged.
-#
-# Mapped over every theme rather than naming one, so this file needs no edit
-# when a second theme appears — unlike theme.nix, whose source attrset also
-# holds non-theme keys.
-
 let
   theme = import ./theme.nix;
 
