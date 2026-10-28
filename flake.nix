@@ -144,6 +144,19 @@
           import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
             { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
+        host-facts = import ./tests/host-facts.nix {
+          inherit pkgs;
+          hostConfigurations =
+            [
+              "GEN-DPC"
+              "GEN-LPC"
+            ]
+            |> map (host: {
+              name = host;
+              value = (standalone [ (./hosts + "/${host}") ]).config;
+            })
+            |> builtins.listToAttrs;
+        };
         home-configuration-facts = import ./tests/home-configuration-facts.nix {
           inherit pkgs;
           inherit (self.homeConfigurations."genzo-graphical-session") config;

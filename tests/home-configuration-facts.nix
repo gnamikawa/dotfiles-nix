@@ -121,28 +121,5 @@ let
         lib.hasInfix "mouse_map alt+left press ungrabbed mouse_selection normal" kittyConfig;
     };
   };
-
-  brokenFacts =
-    facts
-    |> lib.mapAttrsToList (
-      group: groupFacts:
-      groupFacts
-      |> lib.filterAttrs (_: holds: !holds)
-      |> lib.attrNames
-      |> map (fact: "${group}: ${fact}")
-    )
-    |> lib.flatten;
-
-  report = lib.concatMapStrings (fact: "echo ${lib.escapeShellArg fact}\n") brokenFacts;
-
-  checkScript =
-    if brokenFacts == [ ] then
-      ''touch "$out"''
-    else
-      ''
-        echo "These facts about the home configuration no longer hold:"
-        ${report}
-        exit 1
-      '';
 in
-pkgs.runCommand "home-configuration-facts" { } checkScript
+import ./check-facts.nix { inherit pkgs; } "home-configuration-facts" facts

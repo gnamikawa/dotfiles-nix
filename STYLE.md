@@ -109,7 +109,8 @@ in this order and stop at the first match:
    documentation**. The test name is a full sentence stating the reason, and
    `describe` blocks group tests by the `CONTEXT.md` term they concern. A fact
    about the evaluated home configuration goes in
-   `tests/home-configuration-facts.nix`, as a sentence that names the reason.
+   `tests/home-configuration-facts.nix`, and one about a single host in
+   `tests/host-facts.nix`, as a sentence that names the reason.
 3. It is a heavy decision — hard to reverse, surprising without context, and the
    result of a real trade-off: record it in an ADR, extending the area's
    existing ADR where one covers it.
