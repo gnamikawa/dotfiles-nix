@@ -27,6 +27,7 @@
       # ── Creative & Media ──────────────────────────────────────────────────
       krita
       blender
+      pureref # Reference image board
       mpv
       audacity
 
