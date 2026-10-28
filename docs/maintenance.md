@@ -6,7 +6,8 @@ about how the code is kept.
 
 ## Manual session lock
 
-Every desktop profile exposes one host-selected command for manual locking:
+The graphical-session profile exposes one host-selected command for manual
+locking:
 
 ```sh
 genzo-lock
@@ -51,9 +52,11 @@ session lock. Recovery is deliberately manual; there is no restart watchdog.
 
 ## Module granularity
 
-Modules are one flat file directly under `modules/`. Around 100 LOC, or when
-distinct responsibilities start to tangle inside one file, is the signal to
-refactor into a folder of smaller files with succinct identities — not before.
+Modules are one flat file directly under `modules/`. A folder exists only to
+keep one module's own related files together; it never groups modules by kind or
+by the profile that uses them. Around 100 LOC, or when distinct responsibilities
+start to tangle inside one file, is the signal to refactor into a folder of
+smaller files with succinct identities — not before.
 
 A module also becomes a directory the moment it gains a Module source (a non-Nix
 file pulled in via `builtins.readFile` because the option consuming it demands a

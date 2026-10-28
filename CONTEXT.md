@@ -47,17 +47,20 @@ secrets, and mutable user data remain outside this environment.
 ### Module
 
 One concern, one file, directly under `modules/`. A module is shared by every
-host; anything host-specific does not belong in one. Modules are composed into
-profiles rather than all imported at once, so no single file imports them all —
-a host may import a module its profile leaves out. A module may become a
-directory when one file no longer holds its responsibilities cleanly, or when it
-gains a co-located Module source (see `docs/maintenance.md`); `firefox` is the
-first.
+host; anything host-specific does not belong in one. A module belongs to no
+profile: it never assumes which profile or host includes it, and where it sits
+says nothing about who uses it. Modules are composed into profiles rather than
+all imported at once, so no single file imports them all — a host may import a
+module its profile leaves out. A module becomes a directory only to keep its own
+related files together: when one file no longer holds its responsibilities
+cleanly, or when it gains a co-located Module source (see
+`docs/maintenance.md`); `firefox` is the first.
 
 ### Package bundle
 
-An install-only module under `modules/packages/` — it adds packages and
-configures nothing. Current bundles: base-linux, user-applications, etc, nvidia.
+An install-only module — it adds packages and configures nothing. A bundle is a
+kind of module, not a place: bundles sit flat in `modules/` like any other
+module. Current bundles: base-linux, cli-tools, user-applications, etc, nvidia.
 
 ### Base Linux packages
 
@@ -117,22 +120,31 @@ shared with system-nix.
 
 ### Profile
 
-A composition of modules that standalone home-manager can activate. Three exist,
-each layered on the one before: **terminal** (the headless subset), **apps**
-(terminal plus everything graphical that does not own the session, GUI packages
-wrapped for foreign-distro GL), and **desktop** (apps plus the session itself —
-compositor and lock screen). The boundary between apps and desktop is whether a
-thing owns the session, not whether it is graphical, so apps is the one safe to
-activate on a distribution that ships its own desktop. Under NixOS the desktop
-profile plus a host directory is always used; the host directory supplies the
-shell surfaces that host runs.
+A composition of modules that standalone home-manager can activate. A profile is
+not a module. Three exist, each composed of the one before: **terminal** (the
+headless subset), **apps** (terminal plus everything graphical that does not own
+the graphical session, GUI packages wrapped for foreign-distro GL), and
+**graphical session** (apps plus the graphical session itself — compositor and
+lock screen). The boundary between apps and graphical session is whether a thing
+owns the graphical session, not whether it is graphical, so apps is the one safe
+to activate on a distribution that ships its own desktop — a work computer, for
+example, whose own interface must not be touched. A profile's job is
+composition: a module included for any other reason is included by hand where it
+is needed. A profile may carry a setting of its own only when the setting is
+specific to that profile. Under NixOS, each host chooses the profile it runs.
+_Avoid_: desktop (for the profile) — it reads as the kind of PC, not the layer
+that owns the session.
 
 ### Host
 
 A named machine this configuration serves. Currently `GEN-DPC` (desktop, NVIDIA
 GPU) and `GEN-LPC` (laptop). Everything that differs between machines lives in
 `hosts/<NAME>/`; a machine whose hostname has no directory there fails at
-evaluation on purpose. The term is shared with system-nix.
+evaluation on purpose. A host is the profile it chooses plus what that machine
+alone needs; games are decided here, never by a profile. A module is specialized
+to a host only when the difference is real: a module that several machines could
+use stays shared even if one machine uses it today. The term is shared with
+system-nix.
 
 ### Asset
 

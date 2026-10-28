@@ -28,24 +28,29 @@ environment is a named, activatable set of programming tools.
 - **Portable.** Home Manager can activate profiles on its own, without NixOS,
   the Linux distribution configured with Nix. This lets the user environment run
   on other Linux distributions. Applications and preferences can sit beneath a
-  distribution-owned desktop, while the full desktop profile supplies its own
-  graphical session. The terminal profile works in graphical terminals, Linux
-  text consoles (TTYs), and SSH sessions; it does not promise shell-agnostic
-  behaviour.
+  distribution-owned desktop, while the graphical-session profile supplies its
+  own graphical session. The terminal profile works in graphical terminals,
+  Linux text consoles (TTYs), and SSH sessions; it does not promise
+  shell-agnostic behaviour.
 - **Keyboard-first.** Every interactive surface should be reachable and operable
   without a pointer, except work that is inherently pointer-driven.
 
 ## Profiles
 
-| Profile          | What it provides                                                                                        | Intended setting                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `genzo-terminal` | Bash, terminal applications, command-line tools, and the default development environment                | A graphical terminal, Linux TTY, SSH session, or headless machine |
-| `genzo-apps`     | Everything in `genzo-terminal`, plus graphical applications and preferences that do not own the session | A Linux distribution that already provides its own desktop        |
-| `genzo-desktop`  | Everything in `genzo-apps`, plus the graphical session itself                                           | A complete Hyprland desktop supplied by this repository           |
+| Profile                   | What it provides                                                                                        | Intended setting                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `genzo-terminal`          | Bash, terminal applications, command-line tools, and the default development environment                | A graphical terminal, Linux TTY, SSH session, or headless machine |
+| `genzo-apps`              | Everything in `genzo-terminal`, plus graphical applications and preferences that do not own the session | A Linux distribution that already provides its own desktop        |
+| `genzo-graphical-session` | Everything in `genzo-apps`, plus the graphical session itself                                           | A complete Hyprland desktop supplied by this repository           |
 
-The `apps` and `desktop` boundary is ownership of the graphical session, not
-whether software has a graphical interface. A browser belongs in `apps`; a
-compositor, bar, notification service, or lock screen belongs in `desktop`.
+The `apps` and `graphical-session` boundary is ownership of the graphical
+session, not whether software has a graphical interface. A browser belongs in
+`apps`; a compositor, bar, notification service, or lock screen belongs in
+`graphical-session`.
+
+Each profile is one file under `profiles/` that lists modules from `modules/`.
+On NixOS, each machine's folder under `hosts/` chooses the profile it runs and
+adds what only that machine needs, such as games.
 
 ## What the flake exposes
 
@@ -120,12 +125,12 @@ reviewed, a standalone profile can be activated with:
 home-manager switch --flake .#genzo-terminal
 ```
 
-Replace `genzo-terminal` with `genzo-apps` or `genzo-desktop` only after
-reviewing the larger profile. In particular, `genzo-desktop` supplies a
-graphical session rather than fitting beneath an existing one. Home Manager's
-default lookup on the `genzo` account resolves `home-manager switch --flake .`
-(no attribute) to `genzo-desktop`, so the attributeless form activates the full
-desktop.
+Replace `genzo-terminal` with `genzo-apps` or `genzo-graphical-session` only
+after reviewing the larger profile. In particular, `genzo-graphical-session`
+supplies a graphical session rather than fitting beneath an existing one. Home
+Manager's default lookup on the `genzo` account resolves
+`home-manager switch --flake .` (no attribute) to `genzo-graphical-session`, so
+the attributeless form activates the full graphical session.
 
 ## Compatibility and maturity
 
