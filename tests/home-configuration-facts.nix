@@ -6,6 +6,11 @@ let
   kittyConfig = config.programs.kitty.extraConfig;
 
   facts = {
+    direnv = {
+      "No module declares a Nix registry entry, because ~/.config/nix is a whole-directory asset and its registry.json holds the dotfiles alias that .envrc files use" =
+        config.nix.registry == { };
+    };
+
     gtk = {
       "GTK 4 leaves out prefer-dark-theme, because libadwaita warns on every start when it is set" =
         !(config.gtk.gtk4.extraConfig ? gtk-application-prefer-dark-theme);
