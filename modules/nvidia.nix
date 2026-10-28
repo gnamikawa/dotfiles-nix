@@ -1,8 +1,6 @@
 {
   pkgs,
   lib,
-  # Absent under standalone home-manager (no NixOS underneath): default to
-  # no NVIDIA rather than failing evaluation.
   osConfig ? { },
   ...
 }:
