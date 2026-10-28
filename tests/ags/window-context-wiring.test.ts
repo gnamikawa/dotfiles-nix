@@ -6,18 +6,16 @@ import {
 } from "../../assets/home/.config/ags/common/event-coordinator";
 
 describe("window event routing", () => {
-  test("refreshes focus immediately and only debounces v2 title events", () => {
+  test("refreshes focus immediately and debounces only v2 title events, because Hyprland also sends equivalent v1 title and active-window events", () => {
     let focusedClientCallback!: () => void;
     let eventCallback!: (name: string) => void;
     const disconnectFocusedClient = vi.fn();
     const disconnectEvent = vi.fn();
     const events = {
-      /** Capture the focus callback for this routing test. */
       subscribeFocusedClient: (callback: () => void) => {
         focusedClientCallback = callback;
         return disconnectFocusedClient;
       },
-      /** Capture the general event callback for this routing test. */
       subscribeEvent: (callback: (name: string) => void) => {
         eventCallback = callback;
         return disconnectEvent;

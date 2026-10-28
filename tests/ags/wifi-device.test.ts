@@ -7,7 +7,7 @@ import {
 
 type FakeDevice = { name: string; wifi: boolean };
 
-test("follows the Wi-Fi device across a NetworkManager restart", () => {
+test("follows the Wi-Fi device across a NetworkManager restart, because a restart replaces every device object and a stale one reads as Connecting… while online", () => {
   const ethernet: FakeDevice = { name: "eno1", wifi: false };
   const before: FakeDevice = { name: "wlp5s0 (before restart)", wifi: true };
   const after: FakeDevice = { name: "wlp5s0 (after restart)", wifi: true };
@@ -16,11 +16,8 @@ test("follows the Wi-Fi device across a NetworkManager restart", () => {
   let devicesChanged!: () => void;
   let unsubscribed = false;
   const source: WifiDeviceSource<FakeDevice, FakeDevice> = {
-    /** Hand back whatever the fake NetworkManager currently exposes. */
     getDevices: () => devices,
-    /** Tell Wi-Fi adapters apart by the fixture's flag. */
     isWifi: (device): device is FakeDevice => device.wifi,
-    /** Capture the change callback so the test can play NetworkManager. */
     subscribeDevices: (callback) => {
       devicesChanged = callback;
       return () => {
@@ -34,9 +31,6 @@ test("follows the Wi-Fi device across a NetworkManager restart", () => {
     seen.push(device?.name ?? null);
   });
 
-  // A restarted NetworkManager drops every device object and exposes new
-  // ones. The bar used to look the Wi-Fi device up once at start, so it kept
-  // reading the dropped object and showed "Connecting…" while online.
   devices = [];
   devicesChanged();
   devices = [ethernet, after];

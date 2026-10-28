@@ -16,16 +16,6 @@ export type WindowEventSubscriptions = {
   subscribeEvent: (callback: (name: string) => void) => () => void;
 };
 
-/**
- * Coordinate immediate and trailing-debounced event work.
- *
- * Only one asynchronous run may be active. Immediate requests received while
- * it runs collapse into one follow-up; debounced requests reset one timer and
- * join that same single-flight path when the event burst settles.
- *
- * @param options - Work callback plus the host's timer primitives.
- * @returns Request methods and a cleanup method for the owning subscription.
- */
 export function createEventCoordinator(
   options: EventCoordinatorOptions,
 ): EventCoordinator {
@@ -34,8 +24,7 @@ export function createEventCoordinator(
   let pending: "none" | "immediate" | "debounced" = "none";
   let timerId: number | null = null;
 
-  /** Finish one run and start the single coalesced follow-up when needed. */
-  function finish() {
+  function finishAndRunPendingFollowUp() {
     running = false;
     if (disposed || pending === "none") return;
     if (pending === "immediate" || timerId == null) {
@@ -44,7 +33,6 @@ export function createEventCoordinator(
     }
   }
 
-  /** Start the work callback unless the coordinator has been disposed. */
   function start() {
     if (disposed) return;
     running = true;
@@ -52,13 +40,15 @@ export function createEventCoordinator(
     try {
       result = options.run();
     } catch {
-      finish();
+      finishAndRunPendingFollowUp();
       return;
     }
-    Promise.resolve(result).then(finish, finish);
+    Promise.resolve(result).then(
+      finishAndRunPendingFollowUp,
+      finishAndRunPendingFollowUp,
+    );
   }
 
-  /** Request work now, coalescing behind an active run when necessary. */
   function requestImmediate() {
     if (disposed) return;
     if (timerId != null) {
@@ -73,7 +63,6 @@ export function createEventCoordinator(
     start();
   }
 
-  /** Request work after the configured quiet period. */
   function requestDebounced() {
     if (disposed) return;
     if (pending === "immediate") return;
@@ -87,7 +76,6 @@ export function createEventCoordinator(
     });
   }
 
-  /** Cancel scheduled work and ignore future requests or completions. */
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -101,16 +89,6 @@ export function createEventCoordinator(
   return { requestImmediate, requestDebounced, dispose };
 }
 
-/**
- * Route Hyprland focus and title subscriptions into a refresh coordinator.
- *
- * Focus changes run immediately. Only the v2 title event is accepted for
- * debouncing because Hyprland emits equivalent v1 and active-window events.
- *
- * @param events - Host-specific subscriptions for focus and general events.
- * @param coordinator - Refresh coordinator that receives routed requests.
- * @returns A cleanup callback that disconnects both subscriptions.
- */
 export function subscribeWindowEvents(
   events: WindowEventSubscriptions,
   coordinator: EventCoordinator,
