@@ -14,7 +14,6 @@ editables=(
   ["dotfiles"]="$HOME/repositories/.dotfiles"
 )
 
-# Define convinience functions for configuration scripts and directories
 for key in "${!editables[@]}"; do
   value=${editables[$key]}
   eval "function edit$key() { $EDITOR $value; }"
@@ -56,5 +55,4 @@ function mkrepo {
   fi
 }
 
-# Set up fzf key bindings and fuzzy completion
 eval "$(fzf --bash)"

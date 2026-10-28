@@ -168,6 +168,7 @@
           inherit pkgs;
           inherit (self.homeConfigurations."genzo-graphical-session") config;
         };
+        shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
           inherit pkgs geistdesign;
         };
