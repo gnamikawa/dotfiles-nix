@@ -1,7 +1,4 @@
-<!-- Lucide "power" (ISC) — https://github.com/lucide-icons/lucide, see LICENSE.
-     currentColor is replaced from constants/ by the greeter derivation before
-     resvg rasterises it. The icon is dimmed by widget opacity, so one generated
-     colour is all it ever needs. -->
+<!-- Lucide "power" (ISC) — https://github.com/lucide-icons/lucide, see LICENSE. -->
 <svg
   xmlns="http://www.w3.org/2000/svg"
   width="24"

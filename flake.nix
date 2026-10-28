@@ -144,6 +144,9 @@
           import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
             { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
+        auth-screens-carry-their-tokens-and-icons =
+          import ./tests/auth-screens-carry-their-tokens-and-icons.nix
+            { inherit pkgs greeter sessionLock; };
         host-facts = import ./tests/host-facts.nix {
           inherit pkgs;
           hostConfigurations =
