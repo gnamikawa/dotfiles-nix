@@ -140,7 +140,9 @@
         home-graphical-session = self.homeConfigurations."genzo-graphical-session".activationPackage;
         inherit greeter;
         session-lock = sessionLock;
-        ags-alias = import ./tests/ags-alias.nix { inherit pkgs geistdesign agsPackages; };
+        ags-shell-bundles-with-the-geistdesign-import =
+          import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
+            { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
           inherit pkgs geistdesign;
