@@ -1,4 +1,4 @@
-# Rust environment.
+# A Rust toolchain.
 pkgs:
 pkgs.mkShell {
   name = "dotfiles-rust";

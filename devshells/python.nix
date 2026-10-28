@@ -1,5 +1,4 @@
-# Python environment. withPackages gives one interpreter that can import
-# pip/virtualenv — separate python3Packages.* entries in PATH would not.
+# One Python interpreter that can import pip and virtualenv.
 pkgs:
 pkgs.mkShell {
   name = "dotfiles-python";

@@ -1,4 +1,4 @@
-# Go environment.
+# A Go toolchain.
 pkgs:
 pkgs.mkShell {
   name = "dotfiles-go";

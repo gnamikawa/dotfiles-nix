@@ -1,6 +1,4 @@
-# CUDA environment — self-sufficient on purpose: nvcc rejects host compilers
-# newer than it supports, so this shell carries its own pinned gcc
-# (cudaPackages.backendStdenv) instead of borrowing cpp's.
+# The CUDA toolkit with the host compiler its nvcc accepts.
 pkgs:
 pkgs.mkShell {
   name = "dotfiles-cuda";

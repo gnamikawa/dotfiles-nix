@@ -1,6 +1,4 @@
-# C/C++ plus CUDA, pre-merged because the two must compile against each
-# other's libraries. cuda listed first so its pinned gcc wins PATH order over
-# cpp's.
+# C/C++ and CUDA together, for code that compiles against both, with CUDA's host compiler as cc.
 pkgs:
 pkgs.mkShell {
   name = "dotfiles-cpp-cuda";

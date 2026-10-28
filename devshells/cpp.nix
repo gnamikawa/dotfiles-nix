@@ -1,32 +1,34 @@
-# C/C++ environment. The library headers here were inert as systemPackages
-# (nothing set the search paths); as mkShell buildInputs they work — the
-# compiler wrappers and pkg-config see them.
+# A C/C++ toolchain where cc and c++ are gcc, with build systems, debuggers, and common library
+# headers that the compiler wrappers and pkg-config find.
 pkgs:
-pkgs.mkShell {
-  name = "dotfiles-cpp";
-  packages = with pkgs; [
-    # gcc before clang: both provide cc/c++, PATH order makes gcc win.
+let
+  compilersGccFirst = with pkgs; [
     gcc
     clang
+  ];
+
+  buildTools = with pkgs; [
     gnumake
     binutils
     pkg-config
     patchelf
-
-    # Autotools, CMake & Meson
     autoconf
     automake
     libtool
     cmake
     meson
     ninja
+  ];
 
-    # Debugging & profiling
+  debuggersAndProfilers = with pkgs; [
     gdb
     valgrind
   ];
+in
+pkgs.mkShell {
+  name = "dotfiles-cpp";
+  packages = compilersGccFirst ++ buildTools ++ debuggersAndProfilers;
 
-  # Libraries: buildInputs resolve to the dev outputs automatically.
   buildInputs = with pkgs; [
     openssl
     zlib

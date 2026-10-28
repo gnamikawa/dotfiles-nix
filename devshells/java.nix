@@ -1,4 +1,4 @@
-# Java environment (jdk includes the runtime).
+# A JDK, which includes the Java runtime.
 pkgs:
 pkgs.mkShell {
   name = "dotfiles-java";
