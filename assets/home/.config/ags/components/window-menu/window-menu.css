@@ -1,6 +1,3 @@
-/* Window-menu peek — a card floating below the bar while Alt is held.
- * Exclusivity.IGNORE (see Desktop.tsx) means it overlays whatever's
- * beneath without reserving space. */
 window.window-menu-window {
   background: transparent;
   color: var(--ds-text-primary-gray);

@@ -1,6 +1,3 @@
-/* Runner — its own summoned card, Alt+F3. Sits at the same top-of-
- * screen offset as the window-menu peek so the two feel like siblings,
- * not layers. */
 window.runner-window {
   background: transparent;
   color: var(--ds-text-primary-gray);
@@ -14,10 +11,6 @@ window.runner-window {
   border-radius: var(--ds-radius-base);
 }
 
-/* Flat: the entry is the search prompt of a menu, not a widget inside a widget.
- * has-frame is off on the Gtk.Entry itself (see components/Runner.tsx), and
- * these rules override Adwaita's own decoration on both the entry and its
- * inner `text` element — both draw a background/border by default. */
 .runner-input,
 .runner-input > text {
   background: none;
@@ -31,8 +24,6 @@ window.runner-window {
   font-size: 13px;
 }
 
-/* Caret sits at the same weight as the description/placeholder layer so it
- * doesn't scream white against the wrap's grey. */
 .runner-input > text {
   caret-color: var(--ds-text-secondary-gray);
 }

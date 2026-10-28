@@ -126,3 +126,14 @@ in this order and stop at the first match:
 
 A commit that removes comments lists, in its message, where each removed piece
 of knowledge went, so a reviewer can confirm nothing was lost.
+
+## 4. AGS stylesheets
+
+Applies to the CSS under `assets/home/.config/ags/`.
+
+- One stylesheet per shell surface, beside its component, imported from the
+  top-level `style.css`.
+- Design tokens come only from the generated geistdesign stylesheet; a surface
+  stylesheet never defines tokens of its own.
+- Every selector starts with its surface's own class root, so one surface's
+  rules never reach another's.

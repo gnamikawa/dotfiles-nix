@@ -1,14 +1,3 @@
-/* The session stylesheet entry point. This file is passed to
- * `app.start({ css })` in app.tsx; every rule lives in a focused
- * module under `styles/` and is pulled in by `@import` below.
- *
- * Rules to grow:
- *   - one module per shell surface (bar, runner, system-menu, …)
- *   - shared tokens come from geistdesign at the top; no design
- *     tokens are minted in the modules themselves
- *   - selectors stay prefixed with the surface's own class root so
- *     modules never leak into each other's cascade
- */
 @import "/home/genzo/.local/share/geistdesign/geistdesign.css";
 
 @import url("components/bar/bar.css");

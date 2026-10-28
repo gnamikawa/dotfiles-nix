@@ -1,8 +1,3 @@
-/* System menu — Alt+Shift-hold shades the whole output and lists the
- * uncommon session verbs. The layer-shell window is anchored to all
- * four edges (Desktop.tsx SystemMenuSurface) with Layer.OVERLAY, so
- * the wrap fills the surface and paints the scrim; the card centres
- * on top. */
 window.system-menu-window {
   background: transparent;
   color: var(--ds-text-primary-gray);

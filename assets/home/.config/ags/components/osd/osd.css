@@ -1,12 +1,3 @@
-/* Transient OSD — bottom-right, one plate for both physical metaphors it
- * renders (ADR-0009: fader for volume/brightness, status LED for the three
- * toggles). Entrance/exit is a hard cut at the window level, like every
- * other summoned surface here (MonitorId's own outer window included) —
- * a truly animated entrance would need something like Gtk.Revealer, not
- * used anywhere in this shell yet. The motion budget that IS guaranteed to
- * work on an already-mapped widget goes to the two transitions below: the
- * fader fill sliding to its new width, and a toggle icon's colour flipping
- * on state change — both real ADR-0009 "changing is the interaction" cases. */
 window.osd-window {
   background: transparent;
 }

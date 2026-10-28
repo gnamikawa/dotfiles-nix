@@ -1,8 +1,3 @@
-/* Window-context — a contextual card pinned to the focused client's
- * outer edge, toggled by a Super tap. The layer-shell surface itself
- * is sized to the card and positioned by anchored margins (see
- * Desktop.tsx WindowContextSurface), so no scrim: click-through is
- * preserved and the card just floats over the target window. */
 window.window-context-window {
   background: transparent;
   color: var(--ds-text-primary-gray);
@@ -35,11 +30,6 @@ window.window-context-window {
   background-color: var(--ds-component-background-hover-gray);
 }
 
-/* The "current" sink now shows a check-mark on the row instead of the
- * blue background — that background was indistinguishable from a hover /
- * cursor state, so the two states could not coexist visually. Cursor
- * keeps the soft grey; current is a small icon that shows regardless of
- * cursor position. */
 .window-context-row.cursored {
   background-color: var(--ds-component-background-hover-gray);
 }
