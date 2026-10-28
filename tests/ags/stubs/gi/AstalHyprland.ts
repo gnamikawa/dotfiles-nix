@@ -7,6 +7,9 @@ export const fakeHyprland = {
   cursor_position: null as { x: number; y: number } | null,
   focusedClient: null as unknown,
   handlers: new Map<string, Handler[]>(),
+  get cursorPosition() {
+    return this.cursor_position;
+  },
   get_clients() {
     return this.clients;
   },
