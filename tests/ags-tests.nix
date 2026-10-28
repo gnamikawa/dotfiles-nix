@@ -1,7 +1,3 @@
-# ags-tests — runs every vitest file under tests/ags against the AGS shell
-# source. Both trees are copied whole rather than file by file: a hand-picked
-# list once left three of the seven test files silently unrun.
-
 { pkgs }:
 
 let
