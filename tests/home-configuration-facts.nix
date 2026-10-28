@@ -42,6 +42,13 @@ let
         config.gtk.gtk4.theme == config.gtk.theme;
     };
 
+    theme = {
+      "XDG user directories still set their session variables, because Home Manager 26.05 warns about its changed default otherwise" =
+        config.xdg.userDirs.setSessionVariables;
+      "Java windows are told the window manager does not reparent, because Java windows misbehave under tiling window managers otherwise" =
+        config.home.sessionVariables._JAVA_AWT_WM_NONREPARENTING == "1";
+    };
+
     kitty = {
       "kitty forgets its window size, because under Hyprland a tiled kitty saves itself as maximized and every new window then opens maximized" =
         config.programs.kitty.settings.remember_window_size == "no";
