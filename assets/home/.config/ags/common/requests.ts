@@ -1,0 +1,128 @@
+import { cycleWindowMenu, setWindowMenuOpen } from "./window-menu";
+import {
+  activateCursor,
+  nudgeCursor,
+  setWindowContextOpen,
+} from "./window-context";
+import { setRunnerOpen } from "./runner";
+import { setSystemMenuOpen } from "./system-menu";
+import { bumpLayoutTick } from "./workspace-viz";
+import {
+  volumeUp,
+  volumeDown,
+  volumeMuteToggle,
+  micMuteToggle,
+  brightnessUp,
+  brightnessDown,
+  radioToggle,
+  bluetoothToggle,
+} from "./hardware";
+import { cyclePrimaryPip } from "../services/window-orchestrator";
+import {
+  disableFloatingDimmer,
+  enableFloatingDimmer,
+} from "../services/floating-dimmer";
+
+export const ALT_DOUBLE_PRESS_MS = 350;
+
+type Reply = (response: string) => void;
+
+function closeAltHoldPeek() {
+  setWindowMenuOpen(false);
+  setWindowContextOpen(false);
+  disableFloatingDimmer();
+}
+
+const HARDWARE_VERBS: Record<string, [() => unknown, string]> = {
+  "volume-up": [volumeUp, "volume-raised"],
+  "volume-down": [volumeDown, "volume-lowered"],
+  "volume-mute-toggle": [volumeMuteToggle, "volume-mute-toggled"],
+  "mic-mute-toggle": [micMuteToggle, "mic-mute-toggled"],
+  "brightness-up": [brightnessUp, "brightness-raised"],
+  "brightness-down": [brightnessDown, "brightness-lowered"],
+  "radio-toggle": [radioToggle, "radio-toggled"],
+  "bluetooth-toggle": [bluetoothToggle, "bluetooth-toggled"],
+};
+
+export function createRequestHandler(clock: () => number) {
+  let lastAltPressAt = 0;
+
+  return function handleRequest(argv: string[], res: Reply): void {
+    const hardwareVerb = HARDWARE_VERBS[argv[0] ?? ""];
+    if (hardwareVerb) {
+      const [action, reply] = hardwareVerb;
+      action();
+      res(reply);
+      return;
+    }
+
+    switch (argv[0]) {
+      case "window-menu-open": {
+        const now = clock();
+        if (now - lastAltPressAt < ALT_DOUBLE_PRESS_MS) {
+          lastAltPressAt = 0;
+          setSystemMenuOpen(false);
+          closeAltHoldPeek();
+          cyclePrimaryPip();
+          res("cycle");
+          return;
+        }
+        lastAltPressAt = now;
+        setSystemMenuOpen(false);
+        setWindowMenuOpen(true);
+        setWindowContextOpen(true);
+        enableFloatingDimmer();
+        res("open");
+        return;
+      }
+      case "window-menu-close":
+        closeAltHoldPeek();
+        res("close");
+        return;
+      case "window-menu-next":
+        cycleWindowMenu(1);
+        res("next");
+        return;
+      case "window-menu-prev":
+        cycleWindowMenu(-1);
+        res("prev");
+        return;
+      case "window-context-cursor-up":
+        nudgeCursor(-1);
+        res("up");
+        return;
+      case "window-context-cursor-down":
+        nudgeCursor(1);
+        res("down");
+        return;
+      case "window-context-activate":
+        activateCursor();
+        res("activate");
+        return;
+      case "runner-open":
+        closeAltHoldPeek();
+        setRunnerOpen(true);
+        res("open");
+        return;
+      case "runner-close":
+        setRunnerOpen(false);
+        res("close");
+        return;
+      case "system-menu-open":
+        closeAltHoldPeek();
+        setSystemMenuOpen(true);
+        res("open");
+        return;
+      case "system-menu-close":
+        setSystemMenuOpen(false);
+        res("close");
+        return;
+      case "workspace-layout-changed":
+        bumpLayoutTick();
+        res("layout-tick-bumped");
+        return;
+      default:
+        res(`unknown: ${argv.join(" ")}`);
+    }
+  };
+}
