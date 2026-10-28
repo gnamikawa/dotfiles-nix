@@ -88,6 +88,17 @@
           modules = modules ++ [ ./modules/generic-linux.nix ];
           extraSpecialArgs = moduleArgs;
         };
+
+      hostConfigurations =
+        [
+          "GEN-DPC"
+          "GEN-LPC"
+        ]
+        |> map (host: {
+          name = host;
+          value = (standalone [ (./hosts + "/${host}") ]).config;
+        })
+        |> builtins.listToAttrs;
     in
     {
       # Store-built programs for surfaces that run outside the user session: the greetd greeter,
@@ -148,18 +159,10 @@
           import ./tests/auth-screens-carry-their-tokens-and-icons.nix
             { inherit pkgs greeter sessionLock; };
         constants-facts = import ./tests/constants-facts.nix { inherit pkgs constants; };
-        host-facts = import ./tests/host-facts.nix {
-          inherit pkgs;
-          hostConfigurations =
-            [
-              "GEN-DPC"
-              "GEN-LPC"
-            ]
-            |> map (host: {
-              name = host;
-              value = (standalone [ (./hosts + "/${host}") ]).config;
-            })
-            |> builtins.listToAttrs;
+        host-facts = import ./tests/host-facts.nix { inherit pkgs hostConfigurations; };
+        hyprland-config = import ./tests/hyprland-config.nix {
+          inherit pkgs hostConfigurations;
+          genericConfiguration = self.homeConfigurations."genzo-graphical-session".config;
         };
         home-configuration-facts = import ./tests/home-configuration-facts.nix {
           inherit pkgs;

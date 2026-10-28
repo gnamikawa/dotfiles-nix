@@ -1,0 +1,126 @@
+local stub = {}
+
+local function dispatcherPath(path)
+	return setmetatable({}, {
+		__index = function(_, key)
+			return dispatcherPath(path and (path .. "." .. key) or key)
+		end,
+		__call = function(_, ...)
+			return { dispatcher = path, args = { ... } }
+		end,
+	})
+end
+
+local function mergeInto(target, source)
+	for key, value in pairs(source) do
+		if type(value) == "table" and type(target[key]) == "table" then
+			mergeInto(target[key], value)
+		else
+			target[key] = value
+		end
+	end
+end
+
+function stub.install(fakes)
+	fakes = fakes or {}
+	local recorded = {
+		binds = {},
+		config = {},
+		curves = {},
+		animations = {},
+		windowRules = {},
+		layerRules = {},
+		workspaceRules = {},
+		monitors = {},
+		devices = {},
+		env = {},
+		commands = {},
+	}
+
+	_G.hl = {
+		dsp = dispatcherPath(nil),
+		bind = function(keys, action, options)
+			table.insert(recorded.binds, { keys = keys, action = action, options = options or {} })
+		end,
+		config = function(values)
+			mergeInto(recorded.config, values)
+		end,
+		curve = function(name, definition)
+			recorded.curves[name] = definition
+		end,
+		animation = function(definition)
+			table.insert(recorded.animations, definition)
+		end,
+		window_rule = function(rule)
+			table.insert(recorded.windowRules, rule)
+		end,
+		layer_rule = function(rule)
+			table.insert(recorded.layerRules, rule)
+		end,
+		workspace_rule = function(rule)
+			table.insert(recorded.workspaceRules, rule)
+		end,
+		monitor = function(rule)
+			table.insert(recorded.monitors, rule)
+		end,
+		device = function(rule)
+			table.insert(recorded.devices, rule)
+		end,
+		env = function(name, value)
+			recorded.env[name] = value
+		end,
+		exec_cmd = function(command)
+			table.insert(recorded.commands, command)
+		end,
+		get_monitors = function()
+			return fakes.monitors or {}
+		end,
+		get_active_workspace = function()
+			return fakes.activeWorkspace or { id = 1 }
+		end,
+	}
+
+	return recorded
+end
+
+function stub.loadFromHomeIn(homeVariable, fakes)
+	local home = assert(os.getenv(homeVariable), homeVariable .. " is not set")
+	local recorded = stub.install(fakes)
+	local realGetenv = os.getenv
+	os.getenv = function(name)
+		if name == "HOME" then
+			return home
+		end
+		return realGetenv(name)
+	end
+	local loaded, failure = pcall(dofile, home .. "/.config/hypr/hyprland.lua")
+	os.getenv = realGetenv
+	assert(loaded, failure)
+	return recorded
+end
+
+function stub.bindFor(recorded, keys)
+	for _, bind in ipairs(recorded.binds) do
+		if bind.keys == keys then
+			return bind
+		end
+	end
+	error("no bind for " .. keys)
+end
+
+function stub.finalAnimation(recorded, leaf)
+	local final
+	for _, animation in ipairs(recorded.animations) do
+		if animation.leaf == leaf then
+			final = animation
+		end
+	end
+	return final
+end
+
+function stub.commandOf(bind)
+	assert(bind.action.dispatcher == "exec_cmd", bind.keys .. " is not an exec_cmd bind")
+	return bind.action.args[1]
+end
+
+return stub
