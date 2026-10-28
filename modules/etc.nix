@@ -1,8 +1,6 @@
 { pkgs, ... }:
 {
   home.packages = with pkgs; [
-
-    # ── System ────────────────────────────────────────────────────────────────
     stdenv.cc.cc.lib
     pciutils
     hwinfo
@@ -14,6 +12,5 @@
     grimblast
     inotify-tools
     v4l-utils
-
   ];
 }
