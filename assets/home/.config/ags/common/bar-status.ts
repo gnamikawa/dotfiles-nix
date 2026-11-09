@@ -35,6 +35,38 @@ export function wifiTooltipFor(wifi: WifiStatus): string {
   return `${name} · ${wifi.strength ?? 0}%`;
 }
 
+export type WiredLink = {
+  kind: "ethernet" | "tether";
+  state: number;
+};
+
+export function shownWiredLink<L extends WiredLink>(links: L[]): L | null {
+  const plugged = links.filter(
+    (link) => link.state >= NM.DeviceState.DISCONNECTED,
+  );
+  return (
+    plugged.find((link) => link.state === NM.DeviceState.ACTIVATED) ??
+    plugged[0] ??
+    null
+  );
+}
+
+export function wiredIconFor(link: WiredLink): string {
+  return link.kind === "tether" ? "smartphone" : "ethernet-port";
+}
+
+export function wiredTooltipFor(link: WiredLink, connectivity: number): string {
+  const name = link.kind === "tether" ? "iPhone tether" : "Ethernet";
+  const DS = NM.DeviceState;
+  if (link.state === DS.DISCONNECTED) return `${name} — not connected`;
+  if (link.state === DS.FAILED) return `${name} — connection failed`;
+  if (link.state !== DS.ACTIVATED) return `${name} — connecting…`;
+  if (connectivity !== NM.ConnectivityState.FULL) {
+    return `${name} — no internet`;
+  }
+  return name;
+}
+
 export function bluetoothIconFor(powered: boolean, connected: boolean): string {
   if (!powered) return "bluetooth-off";
   if (connected) return "bluetooth-connected";

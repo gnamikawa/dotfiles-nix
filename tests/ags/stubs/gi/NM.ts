@@ -12,5 +12,5 @@ export default {
     FAILED: 120,
   },
   ConnectivityState: { UNKNOWN: 0, NONE: 1, PORTAL: 2, LIMITED: 3, FULL: 4 },
-  DeviceType: { WIFI: 2 },
+  DeviceType: { ETHERNET: 1, WIFI: 2 },
 };

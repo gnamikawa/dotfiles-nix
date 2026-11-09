@@ -10,9 +10,13 @@ import {
   batteryTooltipFor,
   bluetoothIconFor,
   bluetoothTooltipFor,
+  shownWiredLink,
   wifiIconFor,
   wifiTooltipFor,
+  wiredIconFor,
+  wiredTooltipFor,
   type WifiStatus,
+  type WiredLink,
 } from "../../common/bar-status";
 import {
   findWifiDevice,
@@ -69,6 +73,35 @@ const wifiStatus = createComputed((): WifiStatus => ({
 const wifiIconName = createComputed(() => wifiIconFor(wifiStatus()));
 const wifiTooltip = createComputed(() => wifiTooltipFor(wifiStatus()));
 
+const listWiredDevices = () =>
+  nmClientNotAstalNetwork
+    .get_devices()
+    .filter((device) => device.get_device_type() === NM.DeviceType.ETHERNET);
+
+const wiredDevices = createExternal(listWiredDevices(), (set) => {
+  const id = nmClientNotAstalNetwork.connect("notify::devices", () =>
+    set(listWiredDevices()),
+  );
+  return () => nmClientNotAstalNetwork.disconnect(id);
+});
+
+const wiredLinks = createComputed(() =>
+  wiredDevices().map((device): WiredLink => ({
+    kind: device.get_driver() === "ipheth" ? "tether" : "ethernet",
+    state: createBinding(device, "state")(),
+  })),
+);
+const wiredLink = createComputed(() => shownWiredLink(wiredLinks()));
+const hasWiredLink = createComputed(() => wiredLink() !== null);
+const wiredIconName = createComputed(() => {
+  const link = wiredLink();
+  return link ? wiredIconFor(link) : "ethernet-port";
+});
+const wiredTooltip = createComputed(() => {
+  const link = wiredLink();
+  return link ? wiredTooltipFor(link, connectivity()) : "";
+});
+
 const isPowered = createBinding(bluetooth, "isPowered");
 const isConnected = createBinding(bluetooth, "isConnected");
 const btIconName = createComputed(() =>
@@ -118,6 +151,13 @@ export default function Bar() {
           tooltipText={btTooltip}
           pixelSize={16}
           $={(self) => bindLucideIcon(self, btIconName)}
+        />
+        <image
+          class="bar-icon"
+          visible={hasWiredLink}
+          tooltipText={wiredTooltip}
+          pixelSize={16}
+          $={(self) => bindLucideIcon(self, wiredIconName)}
         />
         <image
           class="bar-icon"

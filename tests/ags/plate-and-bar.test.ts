@@ -96,6 +96,63 @@ describe("the bar's Wi-Fi glyph", () => {
   });
 });
 
+describe("the bar's wired glyph", () => {
+  const link = (overrides: object = {}) => ({
+    kind: "ethernet" as const,
+    state: 100,
+    ...overrides,
+  });
+
+  test("is hidden while no cable or phone is plugged in, because an unplugged port is not news", async () => {
+    const { bar, nm } = await load();
+    expect(
+      bar.shownWiredLink([
+        link({ state: nm.DeviceState.UNAVAILABLE }),
+        link({ state: nm.DeviceState.UNMANAGED }),
+      ]),
+    ).toBeNull();
+    expect(bar.shownWiredLink([])).toBeNull();
+  });
+
+  test("shows the link that carries traffic when both ethernet and an iPhone are plugged in", async () => {
+    const { bar, nm } = await load();
+    const tether = link({ kind: "tether", state: nm.DeviceState.ACTIVATED });
+    expect(
+      bar.shownWiredLink([
+        link({ state: nm.DeviceState.DISCONNECTED }),
+        tether,
+      ]),
+    ).toBe(tether);
+  });
+
+  test("tells an iPhone tether apart from an ethernet cable", async () => {
+    const { bar } = await load();
+    expect(bar.wiredIconFor(link())).toBe("ethernet-port");
+    expect(bar.wiredIconFor(link({ kind: "tether" }))).toBe("smartphone");
+  });
+
+  test("names the link and why it is not online", async () => {
+    const { bar, nm } = await load();
+    const FULL = nm.ConnectivityState.FULL;
+    expect(bar.wiredTooltipFor(link(), FULL)).toBe("Ethernet");
+    expect(bar.wiredTooltipFor(link({ kind: "tether" }), FULL)).toBe(
+      "iPhone tether",
+    );
+    expect(bar.wiredTooltipFor(link(), nm.ConnectivityState.LIMITED)).toBe(
+      "Ethernet — no internet",
+    );
+    expect(
+      bar.wiredTooltipFor(link({ state: nm.DeviceState.PREPARE }), FULL),
+    ).toBe("Ethernet — connecting…");
+    expect(
+      bar.wiredTooltipFor(link({ state: nm.DeviceState.DISCONNECTED }), FULL),
+    ).toBe("Ethernet — not connected");
+    expect(
+      bar.wiredTooltipFor(link({ state: nm.DeviceState.FAILED }), FULL),
+    ).toBe("Ethernet — connection failed");
+  });
+});
+
 describe("the bar's Bluetooth and battery glyphs", () => {
   test("Bluetooth shows off, on and connected", async () => {
     const { bar } = await load();
