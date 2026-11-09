@@ -22,6 +22,17 @@ window.bar {
   color: var(--ds-text-primary-gray);
 }
 
+.bar-link-dash {
+  min-width: 5px;
+  min-height: 2px;
+  border-radius: 1px;
+  background-color: var(--ds-gray-alpha-500);
+}
+
+.bar-link-dash-in-use {
+  background-color: var(--ds-text-primary-gray);
+}
+
 .bar-clock {
   color: var(--ds-text-primary-gray);
 }

@@ -1,4 +1,9 @@
-import { createBinding, createComputed, createExternal } from "ags";
+import {
+  type Accessor,
+  createBinding,
+  createComputed,
+  createExternal,
+} from "ags";
 import { createPoll } from "ags/time";
 import { Gtk } from "ags/gtk4";
 import NM from "gi://NM";
@@ -10,13 +15,10 @@ import {
   batteryTooltipFor,
   bluetoothIconFor,
   bluetoothTooltipFor,
-  shownWiredLink,
-  wifiIconFor,
-  wifiTooltipFor,
-  wiredIconFor,
-  wiredTooltipFor,
+  networkView,
+  type LinkKind,
+  type NetworkLink,
   type WifiStatus,
-  type WiredLink,
 } from "../../common/bar-status";
 import {
   findWifiDevice,
@@ -70,37 +72,64 @@ const wifiStatus = createComputed((): WifiStatus => ({
   strength: wifiStrength(),
   connectionName: wifiConnectionName(),
 }));
-const wifiIconName = createComputed(() => wifiIconFor(wifiStatus()));
-const wifiTooltip = createComputed(() => wifiTooltipFor(wifiStatus()));
+const linkKindOf = (device: NM.Device): LinkKind | null => {
+  const type = device.get_device_type();
+  if (type === NM.DeviceType.WIFI) return "wifi";
+  if (type !== NM.DeviceType.ETHERNET) return null;
+  return device.get_driver() === "ipheth" ? "tether" : "ethernet";
+};
 
-const listWiredDevices = () =>
-  nmClientNotAstalNetwork
-    .get_devices()
-    .filter((device) => device.get_device_type() === NM.DeviceType.ETHERNET);
-
-const wiredDevices = createExternal(listWiredDevices(), (set) => {
-  const id = nmClientNotAstalNetwork.connect("notify::devices", () =>
-    set(listWiredDevices()),
-  );
-  return () => nmClientNotAstalNetwork.disconnect(id);
-});
-
-const wiredLinks = createComputed(() =>
-  wiredDevices().map((device): WiredLink => ({
-    kind: device.get_driver() === "ipheth" ? "tether" : "ethernet",
-    state: createBinding(device, "state")(),
-  })),
+const linkDevices = createExternal(
+  nmClientNotAstalNetwork.get_devices(),
+  (set) => {
+    const id = nmClientNotAstalNetwork.connect("notify::devices", () =>
+      set(nmClientNotAstalNetwork.get_devices()),
+    );
+    return () => nmClientNotAstalNetwork.disconnect(id);
+  },
 );
-const wiredLink = createComputed(() => shownWiredLink(wiredLinks()));
-const hasWiredLink = createComputed(() => wiredLink() !== null);
-const wiredIconName = createComputed(() => {
-  const link = wiredLink();
-  return link ? wiredIconFor(link) : "ethernet-port";
-});
-const wiredTooltip = createComputed(() => {
-  const link = wiredLink();
-  return link ? wiredTooltipFor(link, connectivity()) : "";
-});
+const primaryConnectionPath = createComputed(
+  () =>
+    createBinding(nmClientNotAstalNetwork, "primaryConnection")()?.get_path() ??
+    null,
+);
+const networkLinks = createComputed(() =>
+  linkDevices().flatMap((device): NetworkLink[] => {
+    const kind = linkKindOf(device);
+    if (!kind) return [];
+    const activePath =
+      createBinding(device, "activeConnection")()?.get_path() ?? null;
+    return [
+      {
+        kind,
+        state: createBinding(device, "state")(),
+        primary: activePath !== null && activePath === primaryConnectionPath(),
+      },
+    ];
+  }),
+);
+const network = createComputed(() => networkView(networkLinks(), wifiStatus()));
+const networkIconName = createComputed(() => network().icon);
+const networkTooltip = createComputed(() => network().tooltipMarkup);
+const networkDashes = createComputed(() => network().dashes);
+
+function bindDashes(row: Gtk.Box, dashes: Accessor<boolean[]>): () => void {
+  const draw = () => {
+    for (let child = row.get_first_child(); child;) {
+      const next = child.get_next_sibling();
+      row.remove(child);
+      child = next;
+    }
+    dashes.get().forEach((inUse) => {
+      const dash = new Gtk.Box({ cssClasses: ["bar-link-dash"] });
+      if (inUse) dash.add_css_class("bar-link-dash-in-use");
+      row.append(dash);
+    });
+    row.set_visible(dashes.get().length > 0);
+  };
+  draw();
+  return dashes.subscribe(draw);
+}
 
 const isPowered = createBinding(bluetooth, "isPowered");
 const isConnected = createBinding(bluetooth, "isConnected");
@@ -152,19 +181,25 @@ export default function Bar() {
           pixelSize={16}
           $={(self) => bindLucideIcon(self, btIconName)}
         />
-        <image
-          class="bar-icon"
-          visible={hasWiredLink}
-          tooltipText={wiredTooltip}
-          pixelSize={16}
-          $={(self) => bindLucideIcon(self, wiredIconName)}
-        />
-        <image
-          class="bar-icon"
-          tooltipText={wifiTooltip}
-          pixelSize={16}
-          $={(self) => bindLucideIcon(self, wifiIconName)}
-        />
+        <box
+          class="bar-network"
+          orientation={Gtk.Orientation.VERTICAL}
+          spacing={2}
+          valign={Gtk.Align.CENTER}
+          tooltipMarkup={networkTooltip}
+        >
+          <image
+            class="bar-icon"
+            pixelSize={16}
+            $={(self) => bindLucideIcon(self, networkIconName)}
+          />
+          <box
+            class="bar-link-dashes"
+            spacing={2}
+            halign={Gtk.Align.CENTER}
+            $={(self) => bindDashes(self, networkDashes)}
+          />
+        </box>
         {hasBattery && (
           <image
             class="bar-icon"

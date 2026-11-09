@@ -35,36 +35,64 @@ export function wifiTooltipFor(wifi: WifiStatus): string {
   return `${name} · ${wifi.strength ?? 0}%`;
 }
 
-export type WiredLink = {
-  kind: "ethernet" | "tether";
+export type LinkKind = "ethernet" | "tether" | "wifi";
+
+export type NetworkLink = {
+  kind: LinkKind;
   state: number;
+  primary: boolean;
 };
 
-export function shownWiredLink<L extends WiredLink>(links: L[]): L | null {
-  const plugged = links.filter(
-    (link) => link.state >= NM.DeviceState.DISCONNECTED,
-  );
-  return (
-    plugged.find((link) => link.state === NM.DeviceState.ACTIVATED) ??
-    plugged[0] ??
-    null
-  );
-}
+export type NetworkView = {
+  icon: string;
+  dashes: boolean[];
+  tooltipMarkup: string;
+};
 
-export function wiredIconFor(link: WiredLink): string {
-  return link.kind === "tether" ? "smartphone" : "ethernet-port";
-}
+const linkRank: LinkKind[] = ["ethernet", "tether", "wifi"];
+const linkName: Record<LinkKind, string> = {
+  ethernet: "Ethernet",
+  tether: "iPhone",
+  wifi: "Wi-Fi",
+};
 
-export function wiredTooltipFor(link: WiredLink, connectivity: number): string {
-  const name = link.kind === "tether" ? "iPhone tether" : "Ethernet";
-  const DS = NM.DeviceState;
-  if (link.state === DS.DISCONNECTED) return `${name} — not connected`;
-  if (link.state === DS.FAILED) return `${name} — connection failed`;
-  if (link.state !== DS.ACTIVATED) return `${name} — connecting…`;
-  if (connectivity !== NM.ConnectivityState.FULL) {
-    return `${name} — no internet`;
+export function networkView(
+  links: NetworkLink[],
+  wifi: WifiStatus,
+): NetworkView {
+  const working = links
+    .filter((link) => link.state === NM.DeviceState.ACTIVATED)
+    .sort(
+      (a, b) =>
+        Number(b.primary) - Number(a.primary) ||
+        linkRank.indexOf(a.kind) - linkRank.indexOf(b.kind),
+    );
+  const [inUse] = working;
+  if (!inUse) {
+    return {
+      icon: wifiIconFor(wifi),
+      dashes: [],
+      tooltipMarkup: wifiTooltipFor(wifi),
+    };
   }
-  return name;
+  const icon =
+    inUse.kind === "wifi"
+      ? wifiIconFor(wifi)
+      : inUse.kind === "tether"
+        ? "smartphone"
+        : "ethernet-port";
+  const offline =
+    wifi.connectivity === NM.ConnectivityState.FULL ? "" : " — no internet";
+  const lines = working.map((link, index) =>
+    index === 0
+      ? `<b>${linkName[link.kind]}</b>${offline}`
+      : linkName[link.kind],
+  );
+  return {
+    icon,
+    dashes: working.length > 1 ? working.map((_, index) => index === 0) : [],
+    tooltipMarkup: lines.join("\n"),
+  };
 }
 
 export function bluetoothIconFor(powered: boolean, connected: boolean): string {

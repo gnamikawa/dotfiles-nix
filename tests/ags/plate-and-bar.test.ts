@@ -96,60 +96,89 @@ describe("the bar's Wi-Fi glyph", () => {
   });
 });
 
-describe("the bar's wired glyph", () => {
-  const link = (overrides: object = {}) => ({
-    kind: "ethernet" as const,
+describe("the bar's network glyph", () => {
+  const wifi = (overrides: object = {}) => ({
+    hasDevice: true,
+    enabled: true,
     state: 100,
+    connectivity: 4,
+    strength: 80,
+    connectionName: "home",
     ...overrides,
   });
-
-  test("is hidden while no cable or phone is plugged in, because an unplugged port is not news", async () => {
-    const { bar, nm } = await load();
-    expect(
-      bar.shownWiredLink([
-        link({ state: nm.DeviceState.UNAVAILABLE }),
-        link({ state: nm.DeviceState.UNMANAGED }),
-      ]),
-    ).toBeNull();
-    expect(bar.shownWiredLink([])).toBeNull();
+  const up = (kind: "wifi" | "ethernet" | "tether", primary = false) => ({
+    kind,
+    state: 100,
+    primary,
   });
 
-  test("shows the link that carries traffic when both ethernet and an iPhone are plugged in", async () => {
-    const { bar, nm } = await load();
-    const tether = link({ kind: "tether", state: nm.DeviceState.ACTIVATED });
-    expect(
-      bar.shownWiredLink([
-        link({ state: nm.DeviceState.DISCONNECTED }),
-        tether,
-      ]),
-    ).toBe(tether);
-  });
-
-  test("tells an iPhone tether apart from an ethernet cable", async () => {
+  test("shows the link NetworkManager routes traffic through, even when another link would rank higher", async () => {
     const { bar } = await load();
-    expect(bar.wiredIconFor(link())).toBe("ethernet-port");
-    expect(bar.wiredIconFor(link({ kind: "tether" }))).toBe("smartphone");
+    const view = bar.networkView(
+      [up("ethernet"), up("wifi", true)],
+      wifi({ strength: 30 }),
+    );
+    expect(view.icon).toBe("wifi-low");
   });
 
-  test("names the link and why it is not online", async () => {
+  test("ranks ethernet, then iPhone, then Wi-Fi while NetworkManager names no primary connection", async () => {
+    const { bar } = await load();
+    expect(
+      bar.networkView([up("wifi"), up("tether"), up("ethernet")], wifi()).icon,
+    ).toBe("ethernet-port");
+    expect(bar.networkView([up("wifi"), up("tether")], wifi()).icon).toBe(
+      "smartphone",
+    );
+  });
+
+  test("draws one dash per working link with the one in use filled first, so parallel links show at a glance", async () => {
+    const { bar } = await load();
+    expect(
+      bar.networkView([up("wifi"), up("ethernet"), up("tether", true)], wifi())
+        .dashes,
+    ).toEqual([true, false, false]);
+  });
+
+  test("draws no dashes for a single link, because one dash says nothing the icon does not", async () => {
+    const { bar } = await load();
+    expect(bar.networkView([up("wifi", true)], wifi()).dashes).toEqual([]);
+  });
+
+  test("leaves out links that are not up yet, because a cable that is still connecting carries nothing", async () => {
     const { bar, nm } = await load();
-    const FULL = nm.ConnectivityState.FULL;
-    expect(bar.wiredTooltipFor(link(), FULL)).toBe("Ethernet");
-    expect(bar.wiredTooltipFor(link({ kind: "tether" }), FULL)).toBe(
-      "iPhone tether",
+    const view = bar.networkView(
+      [up("wifi", true), { ...up("ethernet"), state: nm.DeviceState.PREPARE }],
+      wifi(),
     );
-    expect(bar.wiredTooltipFor(link(), nm.ConnectivityState.LIMITED)).toBe(
-      "Ethernet — no internet",
+    expect(view.dashes).toEqual([]);
+    expect(view.tooltipMarkup).toBe("<b>Wi-Fi</b>");
+  });
+
+  test("lists the working links one per line, the one in use first and in bold", async () => {
+    const { bar } = await load();
+    expect(
+      bar.networkView([up("wifi"), up("tether"), up("ethernet", true)], wifi())
+        .tooltipMarkup,
+    ).toBe("<b>Ethernet</b>\niPhone\nWi-Fi");
+  });
+
+  test("says when the link in use has no internet", async () => {
+    const { bar, nm } = await load();
+    const view = bar.networkView(
+      [up("tether", true), up("wifi")],
+      wifi({ connectivity: nm.ConnectivityState.LIMITED }),
     );
-    expect(
-      bar.wiredTooltipFor(link({ state: nm.DeviceState.PREPARE }), FULL),
-    ).toBe("Ethernet — connecting…");
-    expect(
-      bar.wiredTooltipFor(link({ state: nm.DeviceState.DISCONNECTED }), FULL),
-    ).toBe("Ethernet — not connected");
-    expect(
-      bar.wiredTooltipFor(link({ state: nm.DeviceState.FAILED }), FULL),
-    ).toBe("Ethernet — connection failed");
+    expect(view.tooltipMarkup).toBe("<b>iPhone</b> — no internet\nWi-Fi");
+  });
+
+  test("falls back to the Wi-Fi glyph and its reason while no link is up", async () => {
+    const { bar } = await load();
+    const view = bar.networkView([], wifi({ enabled: false }));
+    expect(view).toEqual({
+      icon: "wifi-off",
+      dashes: [],
+      tooltipMarkup: "Wi-Fi off",
+    });
   });
 });
 
