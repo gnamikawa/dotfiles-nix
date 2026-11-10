@@ -17,6 +17,9 @@ in
     hl.workspace_rule({ workspace = "9", monitor = "desc:${ioDataDesc}", default = true })
 
     hl.config({
+        cursor = {
+            default_monitor = "desc:${viewteckDesc}",
+        },
         input = {
             tablet = {
                 output = "desc:${cintiqDesc}",
