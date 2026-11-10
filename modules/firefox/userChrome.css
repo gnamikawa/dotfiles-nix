@@ -1,7 +1,6 @@
 .titlebar-close,
 .tab-close-button,
 #alltabs-button,
-#main-button,
 #firefox-view-button {
   display: none;
 }

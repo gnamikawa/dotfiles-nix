@@ -78,6 +78,11 @@ let
         lib.hasInfix "Hidden=true" config.xdg.configFile."autostart/org.fcitx.Fcitx5.desktop".text;
     };
 
+    firefox = {
+      "userChrome leaves #main-button alone, because it is the inner button of every moz-button, and hiding it removes Allow and Block from permission prompts" =
+        !(lib.hasInfix "#main-button" config.programs.firefox.profiles.minimal.userChrome);
+    };
+
     neovim = {
       "Neovim runs inside an FHS environment, because Mason, luarocks and treesitter install prebuilt binaries that need the standard /lib64 loader" =
         config.home.packages |> lib.any (package: lib.getName package == "nvim" && package ? env);
