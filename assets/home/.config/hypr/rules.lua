@@ -15,6 +15,8 @@ hl.window_rule({
 	suppress_event = "maximize",
 })
 
+hl.window_rule({ match = { class = "^firefox$" }, focus_on_activate = true })
+
 hl.window_rule({ match = { float = false }, no_shadow = true })
 
 hl.window_rule({

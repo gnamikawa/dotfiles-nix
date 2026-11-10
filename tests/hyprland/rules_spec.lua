@@ -35,6 +35,19 @@ describe("Firefox PiP rules", function()
 	)
 end)
 
+describe("Firefox focus requests", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	it(
+		"are honoured, because Firefox ignores Allow and Block on a permission prompt until its window is focused, and a click on the prompt does not focus it",
+		function()
+			local rule = windowRuleWith(recorded, "focus_on_activate")
+			assert.are.equal("^firefox$", rule.match.class)
+			assert.is_true(rule.focus_on_activate)
+		end
+	)
+end)
+
 describe("window shadows", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 
