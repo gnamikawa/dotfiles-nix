@@ -125,7 +125,6 @@ function bindDashes(row: Gtk.Box, dashes: Accessor<boolean[]>): () => void {
       if (inUse) dash.add_css_class("bar-link-dash-in-use");
       row.append(dash);
     });
-    row.set_visible(dashes.get().length > 0);
   };
   draw();
   return dashes.subscribe(draw);
@@ -184,7 +183,6 @@ export default function Bar() {
         <box
           class="bar-network"
           orientation={Gtk.Orientation.VERTICAL}
-          spacing={2}
           valign={Gtk.Align.CENTER}
           tooltipMarkup={networkTooltip}
         >
