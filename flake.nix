@@ -25,6 +25,7 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix-flatpak.url = "github:gmodena/nix-flatpak?ref=refs/tags/v0.8.0";
   };
 
   outputs =
@@ -36,6 +37,7 @@
       nixgl,
       ags,
       treefmt-nix,
+      nix-flatpak,
       ...
     }:
     let
@@ -77,6 +79,7 @@
           geistdesign
           sessionLock
           nixgl
+          nix-flatpak
           ;
         inherit (agsPackages) agsFull;
       };

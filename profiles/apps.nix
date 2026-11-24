@@ -8,6 +8,7 @@
     ../modules/fcitx5.nix
     ../modules/theme.nix
     ../modules/obsidian.nix
+    ../modules/flatpak.nix
     ../modules/discord.nix
     ../modules/clip-studio
     ../modules/nvidia.nix

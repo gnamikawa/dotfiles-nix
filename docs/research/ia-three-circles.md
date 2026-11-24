@@ -464,7 +464,8 @@ brackets.
 
 - **0001 Disable flatpak management** — `programs.flatpakManagement` stays
   commented out in favour of a lighter update mechanism; block preserved
-  deliberately. _Not shell/UI._
+  deliberately. _Not shell/UI._ (Later superseded by ADR-0021, which manages
+  Flatpaks through nix-flatpak.)
 - **0002 Structure parity with system-nix** — mirrors modules/, hosts/, docs/
   layout with system-nix; lists dotfiles-nix-only deviations (`assets/`,
   `constants/`, `modules/sway/` — sway historical, now Hyprland). _Meta._
@@ -548,9 +549,9 @@ the hosts):
 
 Skipped (present under `modules/` but not shell/UI): `bash.nix`, `direnv.nix`,
 `git.nix`, `neovim.nix`, `yazi.nix`, `terminal.nix`, `default-env.nix`,
-`obsidian.nix`, `flatpak.nix` (unused; option-only), `packages/base-linux.nix`,
-`packages/cli-tools.nix`, `packages/etc.nix`, `packages/nvidia.nix`,
-`packages/user-applications.nix`.
+`obsidian.nix`, `flatpak.nix` (unused at the time; now ADR-0021),
+`packages/base-linux.nix`, `packages/cli-tools.nix`, `packages/etc.nix`,
+`packages/nvidia.nix`, `packages/user-applications.nix`.
 
 ### 2.5 Hosts
 

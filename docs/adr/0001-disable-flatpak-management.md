@@ -1,5 +1,8 @@
 # Disable flatpakManagement pending a lighter update mechanism
 
+Superseded by ADR-0021. `modules/flatpak.nix` now holds the nix-flatpak setup
+that replaced `programs.flatpakManagement`, and the old module is gone.
+
 `programs.flatpakManagement` exists to manage apps whose update cadence is
 controlled server-side — primarily Discord, where a version-mismatched client
 refuses to work. The module stays in `modules/flatpak.nix` but no profile

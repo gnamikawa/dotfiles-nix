@@ -6,7 +6,10 @@ in
   systemd.user.services.discord = {
     Unit = {
       Description = "Discord, started hidden";
-      After = [ "graphical-session.target" ];
+      After = [
+        "graphical-session.target"
+        "flatpak-managed-install.service"
+      ];
       PartOf = [ "graphical-session.target" ];
       ConditionPathExists = "%h/.local/share/flatpak/app/com.discordapp.Discord";
       StartLimitIntervalSec = 60;

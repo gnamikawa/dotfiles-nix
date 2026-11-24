@@ -12,6 +12,10 @@ let
     |> lib.concatStringsSep " ";
   discordService = config.systemd.user.services.discord.Service |> lib.mapAttrs (_: unitSetting);
   discordUnit = config.systemd.user.services.discord.Unit |> lib.mapAttrs (_: unitSetting);
+  declaredFlatpak =
+    appId: config.services.flatpak.packages |> lib.findFirst (package: package.appId == appId) null;
+  discordFlatpak = declaredFlatpak "com.discordapp.Discord";
+  opentoonzFlatpak = declaredFlatpak "io.github.OpenToonz";
 
   toolchainNames = [
     "gcc"
@@ -57,6 +61,19 @@ let
         discordService.Restart == "on-failure" && discordService.RestartPreventExitStatus == "137";
       "A host without the Discord Flatpak skips the unit instead of failing it" =
         lib.hasSuffix "com.discordapp.Discord" discordUnit.ConditionPathExists;
+      "Discord starts after the Flatpak install service, so the two never run Flatpak at the same moment and a fresh machine has Discord installed before its unit looks for it" =
+        lib.hasInfix "flatpak-managed-install.service" discordUnit.After;
+    };
+
+    flatpak = {
+      "Neither a rebuild nor a timer updates an installed Flatpak, because an app changes only through a pin in this config or by updating itself" =
+        !config.services.flatpak.update.onActivation && !config.services.flatpak.update.auto.enable;
+      "Discord has no pin, because it updates itself and Discord's servers decide which version works" =
+        discordFlatpak != null && discordFlatpak.commit == null;
+      "OpenToonz is pinned to a commit, because it does not update itself and a rebuild should download nothing until the pin changes" =
+        opentoonzFlatpak != null && opentoonzFlatpak.commit != null;
+      "Flatpak apps and remotes this config does not declare are removed, because the config owns the whole user Flatpak installation" =
+        config.services.flatpak.uninstallUnmanaged;
     };
 
     direnv = {
