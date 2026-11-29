@@ -128,6 +128,13 @@ let
         |> lib.all (slice: config.xdg.configFile ? "generated/hypr/${slice}.lua");
     };
 
+    drives = {
+      "udiskie mounts every drive at login and when one is plugged in, so drives show up under /media without an fstab entry, as on Debian or Ubuntu" =
+        config.services.udiskie.enable && config.services.udiskie.automount;
+      "udiskie runs without a tray icon, because the session has no tray.target and the unit requires it and would fail to start otherwise" =
+        config.services.udiskie.tray == "never";
+    };
+
     "session lock" = {
       "The session lock never restarts itself, so a dead locker stays fail-closed until you recover it from a TTY" =
         unitSetting config.systemd.user.services.genzo-session-lock.Service.Restart == "no";
