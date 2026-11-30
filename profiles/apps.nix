@@ -10,7 +10,6 @@
     ../modules/obsidian.nix
     ../modules/flatpak.nix
     ../modules/discord.nix
-    ../modules/clip-studio
     ../modules/nvidia.nix
     ../modules/user-applications.nix
     ../modules/etc.nix
