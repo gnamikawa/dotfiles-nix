@@ -9,6 +9,15 @@ local function windowRuleWith(recorded, property)
 	error("no window rule sets " .. property)
 end
 
+local function windowRuleFor(recorded, class, property)
+	for _, rule in ipairs(recorded.windowRules) do
+		if rule.match.class == class and rule[property] ~= nil then
+			return rule
+		end
+	end
+	error("no window rule for " .. class .. " sets " .. property)
+end
+
 local function layerRuleFor(recorded, namespace)
 	for _, rule in ipairs(recorded.layerRules) do
 		if rule.match.namespace == "^" .. namespace .. "$" then
@@ -72,11 +81,24 @@ describe("Clip Studio Paint dialogs", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 
 	it(
-		"open centred, matched only when they have a title, so Clip Studio's untitled 1x1 helper windows are left where Wine parks them",
+		"open centred, matched only when they have a title, so Clip Studio's untitled helper windows are left out",
 		function()
 			local rule = windowRuleWith(recorded, "center")
 			assert.are.equal("^clipstudiopaint\\.exe$", rule.match.class)
 			assert.are.equal(".+", rule.match.title)
+		end
+	)
+end)
+
+describe("Clip Studio's helper windows", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	it(
+		"go to a hidden workspace, because Wine maps them as windows although on Windows they are fully transparent, and Hyprland would otherwise show them as white boxes that catch clicks",
+		function()
+			local rule = windowRuleFor(recorded, "^clipstudio(paint)?\\.exe$", "workspace")
+			assert.are.equal("special:_hidden silent", rule.workspace)
+			assert.are.equal("^$", rule.match.title)
 		end
 	)
 end)
