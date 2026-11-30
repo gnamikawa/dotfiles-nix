@@ -24,6 +24,8 @@ hl.window_rule({
 	workspace = "special:_hidden silent",
 })
 
+hl.window_rule({ match = { class = "^clipstudiopaint\\.exe$", title = ".+" }, center = true })
+
 hl.layer_rule({ match = { namespace = "^ags-bar$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^ags-window-menu$" }, animation = "slide" })
 hl.layer_rule({ match = { namespace = "^ags-runner$" }, animation = "slide" })

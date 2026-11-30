@@ -68,6 +68,19 @@ describe("Discord's splash window", function()
 	end)
 end)
 
+describe("Clip Studio Paint dialogs", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	it(
+		"open centred, matched only when they have a title, so Clip Studio's untitled 1x1 helper windows are left where Wine parks them",
+		function()
+			local rule = windowRuleWith(recorded, "center")
+			assert.are.equal("^clipstudiopaint\\.exe$", rule.match.class)
+			assert.are.equal(".+", rule.match.title)
+		end
+	)
+end)
+
 describe("AGS layer surfaces", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 
