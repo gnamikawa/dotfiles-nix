@@ -1,0 +1,10 @@
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/Statistic/
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/RecentFiles/
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/ApplicationState/
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/PreviousDocument/
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/ColorHistory/
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/CurrentColor/
+CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/Notification/
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

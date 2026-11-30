@@ -15,6 +15,15 @@ let
   desktopMonitors = hyprSlice "GEN-DPC" "monitors";
   laptopBinds = hyprSlice "GEN-LPC" "binds-host";
 
+  installsClipStudio =
+    host:
+    hostConfigurations.${host}.home.packages
+    |> lib.any (package: lib.getName package == "clip-studio-paint");
+  clipStudioLinkTargets =
+    hostConfigurations."GEN-DPC".home.file
+    |> lib.filterAttrs (target: _: lib.hasInfix "wineprefixes/clipstudio" target)
+    |> lib.mapAttrsToList (_: file: file.source.buildCommand);
+
   facts = {
     "GEN-DPC" = {
       "Every pinned workspace says default = true, because without it Hyprland hands each monitor the lowest unused workspace at startup" =
@@ -22,6 +31,11 @@ let
       "The Cintiq's touch device is bound by connector, because Hyprland silently ignores desc: for touch devices" =
         linesWith "wacom-cintiq-pro-22-finger" desktopMonitors
         |> everyAndAtLeastOne (line: !(lib.hasInfix "desc:" line));
+      "Clip Studio Paint is installed on the desktop, because it is the host with the pen tablet" =
+        installsClipStudio "GEN-DPC";
+      "Clip Studio's settings folders link to the repository, so a setting changed in the app is a change in git" =
+        clipStudioLinkTargets
+        |> everyAndAtLeastOne (lib.hasInfix "repositories/dotfiles-nix/assets/clip-studio/");
     };
 
     "GEN-LPC" = {
@@ -36,6 +50,8 @@ let
           "XF86Bluetooth"
         ]
         |> lib.all (keysym: !(lib.hasInfix "repeating" (bindFor keysym laptopBinds)));
+      "The laptop leaves out Clip Studio Paint, because it has no pen tablet" =
+        !(installsClipStudio "GEN-LPC");
     };
   };
 in

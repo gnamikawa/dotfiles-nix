@@ -104,8 +104,28 @@ For the pen: under XWayland, Wine 11.16 reports the pen tip to Wintab as button
 1 instead of 0, so Clip Studio's plain Wintab mode never sees the pen touch
 down. In Clip Studio, set File → Preferences → Tablet to Wintab with "Use mouse
 mode in setting of tablet driver" on. Clip Studio then takes position and
-pen-down from the mouse and only pressure and tilt from Wintab. The setting
-lives in Clip Studio's own preferences inside the prefix.
+pen-down from the mouse and only pressure and tilt from Wintab. This setting is
+already on in the preferences the repository stores, below.
+
+## Clip Studio Paint settings
+
+Clip Studio's settings live in `assets/clip-studio/`, laid out like the prefix's
+`AppData/Roaming`. The clip-studio module links the Paint settings folder
+(`CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0`) and the palette layout
+(`CELSYS/CLIPStudioPaint/1.5.0/Placement`) from the prefix into the repository
+(ADR-0022). When you change a setting in Clip Studio, the change shows up in
+`git status` once you quit; commit it as you would any other config change.
+
+The links only follow the default prefix path, not `$CLIP_STUDIO_PREFIX`.
+
+Home Manager refuses to replace a real folder with a link. On a machine whose
+prefix already has these folders, quit Clip Studio and move both folders aside
+before switching. If they hold settings worth keeping, copy them into
+`assets/clip-studio/` first.
+
+Materials, the Clip Studio account login and document backups stay out of the
+repository. Materials downloaded from Clip Studio Assets download again through
+your account.
 
 ## Clip Studio WebView2 version
 

@@ -53,11 +53,27 @@ let
     runtimeInputs = [ pkgs.wineWow64Packages.stagingFull ];
     text = launcherPaths + builtins.readFile ./clip-studio-paint.sh;
   };
+
+  roamingInPrefix = ".local/share/wineprefixes/clipstudio/drive_c/users/${config.home.username}/AppData/Roaming";
+  roamingInRepo = "${config.home.homeDirectory}/repositories/dotfiles-nix/assets/clip-studio";
+  linkedSettings = [
+    "CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0"
+    "CELSYS/CLIPStudioPaint/1.5.0/Placement"
+  ];
+  settingsLinks =
+    linkedSettings
+    |> map (path: {
+      name = "${roamingInPrefix}/${path}";
+      value.source = config.lib.file.mkOutOfStoreSymlink "${roamingInRepo}/${path}";
+    })
+    |> builtins.listToAttrs;
 in
 {
   home.packages = [
     (config.lib.nixGL.wrap clipStudioPaint)
   ];
+
+  home.file = settingsLinks;
 
   xdg.desktopEntries.clip-studio-paint = {
     name = "Clip Studio Paint";
