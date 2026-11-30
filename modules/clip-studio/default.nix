@@ -5,11 +5,12 @@
   ...
 }:
 let
-  wineWithWintabFixes = pkgs.wineWow64Packages.stagingFull.overrideAttrs (old: {
+  wineForClipStudio = pkgs.wineWow64Packages.stagingFull.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       ./wintab-buttons-follow-events.patch
       ./wintab-hover-has-no-pressure.patch
       ./wintab-system-area-is-whole-desktop.patch
+      ./transparent-layered-windows-stay-unmapped.patch
     ];
   });
 
@@ -63,7 +64,7 @@ let
 
   clipStudioPaint = pkgs.writeShellApplication {
     name = "clip-studio-paint";
-    runtimeInputs = [ wineWithWintabFixes ];
+    runtimeInputs = [ wineForClipStudio ];
     text = launcherPaths + builtins.readFile ./clip-studio-paint.sh;
   };
 
@@ -84,7 +85,7 @@ in
 {
   home.packages = [
     (config.lib.nixGL.wrap clipStudioPaint)
-    (lib.hiPrio (config.lib.nixGL.wrap wineWithWintabFixes))
+    (lib.hiPrio (config.lib.nixGL.wrap wineForClipStudio))
   ];
 
   home.file = settingsLinks;

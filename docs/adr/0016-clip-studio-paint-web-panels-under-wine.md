@@ -132,3 +132,27 @@ with tip events, that patch can go.
   is the cause, but patching the compositor rebuilds the whole session for one
   program's sake, and resetting pressure in XWayland changes every X program.
   The Wine patch stays inside Clip Studio's own Wine.
+
+## Invisible helper windows stay unmapped
+
+Clip Studio and Clip Studio Paint each keep a chain of small popup windows open
+for as long as they run: four 1×1 windows for Paint, six 640×400 windows for the
+Clip Studio launcher. They have no title, they are layered (`WS_EX_LAYERED`),
+and their alpha is set to 0 with `SetLayeredWindowAttributes`. On Windows such a
+window draws nothing and lets clicks through. Wine mapped each one as an X
+window and only set `_NET_WM_WINDOW_OPACITY` to 0, which Hyprland does not
+honour, so each showed as an empty white window.
+
+Wine now leaves a layered window unmapped while its alpha is 0
+(`transparent-layered-windows-stay-unmapped.patch`).
+`SetLayeredWindowAttributes` already makes winex11 re-check the window's state,
+so a window that fades in from 0 is mapped as soon as its alpha rises, and one
+faded to 0 is unmapped. Windows drawn with `UpdateLayeredWindow` keep no stored
+alpha and are not affected.
+
+### Considered options
+
+- **Send untitled Clip Studio windows to a hidden workspace with a Hyprland
+  rule.** Rejected after trying it: the menus and dropdowns are untitled too,
+  and Hyprland can't match on size, opacity or window type, so the rule hid the
+  menus with the helpers.

@@ -47,6 +47,8 @@ let
         hasWinePatch "wintab-hover-has-no-pressure.patch";
       "Wine's default tablet context covers the whole desktop, because XWayland scales tablet coordinates to the whole X screen, not the primary monitor" =
         hasWinePatch "wintab-system-area-is-whole-desktop.patch";
+      "Wine leaves a layered window unmapped while its alpha is zero, because Windows shows such a window as nothing and Clip Studio keeps several open as invisible helpers" =
+        hasWinePatch "transparent-layered-windows-stay-unmapped.patch";
       "Clip Studio's settings folders link to the repository, so a setting changed in the app is a change in git" =
         clipStudioLinkTargets
         |> everyAndAtLeastOne (lib.hasInfix "repositories/dotfiles-nix/assets/clip-studio/");
