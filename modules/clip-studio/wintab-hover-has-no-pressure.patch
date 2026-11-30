@@ -1,0 +1,26 @@
+--- a/dlls/winex11.drv/wintab.c
++++ b/dlls/winex11.drv/wintab.c
+@@ -885,6 +885,7 @@
+     }
+     gMsgPacket.pkNormalPressure = motion->axis_data[2];
+     gMsgPacket.pkButtons = get_button_state(curnum);
++    if (!(gMsgPacket.pkButtons & 1)) gMsgPacket.pkNormalPressure = 0;
+     gMsgPacket.pkChanged = get_changed_state(&gMsgPacket);
+     send_message( hwndTabletDefault, WT_PACKET, gMsgPacket.pkSerialNumber, (LPARAM)hwnd );
+     last_packet = gMsgPacket;
+@@ -931,6 +932,7 @@
+     }
+ 
+     gMsgPacket.pkButtons = get_button_state(curnum);
++    if (!(gMsgPacket.pkButtons & 1)) gMsgPacket.pkNormalPressure = 0;
+     gMsgPacket.pkChanged = get_changed_state(&gMsgPacket);
+     send_message( hwndTabletDefault, WT_PACKET, gMsgPacket.pkSerialNumber, (LPARAM)hwnd );
+     last_packet = gMsgPacket;
+@@ -978,6 +980,7 @@
+     }
+     gMsgPacket.pkNormalPressure = proximity->axis_data[2];
+     gMsgPacket.pkButtons = get_button_state(curnum);
++    if (!(gMsgPacket.pkButtons & 1)) gMsgPacket.pkNormalPressure = 0;
+ 
+     /* FIXME: LPARAM loword is true when cursor entering context, false when leaving context
+      * This needs to be handled here or in wintab32.  Using the proximity_in_type is not correct

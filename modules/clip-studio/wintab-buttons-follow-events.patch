@@ -1,0 +1,58 @@
+--- a/dlls/winex11.drv/wintab.c
++++ b/dlls/winex11.drv/wintab.c
+@@ -796,40 +796,14 @@
+     return button_state[curnum];
+ }
+ 
+-static void set_button_state(int curnum, XID deviceid)
++static void set_button_state(int curnum, unsigned int x_button, BOOL pressed)
+ {
+-    struct x11drv_thread_data *data = x11drv_thread_data();
+-    XDevice *device;
+-    XDeviceState *state;
+-    XInputClass  *class;
+-    int loop;
+-    int rc = 0;
++    if (x_button < 1 || x_button > 32) return;
+ 
+-    device = pXOpenDevice(data->display,deviceid);
+-    state = pXQueryDeviceState(data->display,device);
+-
+-    if (state)
+-    {
+-        class = state->data;
+-        for (loop = 0; loop < state->num_classes; loop++)
+-        {
+-            if (class->class == ButtonClass)
+-            {
+-                int loop2;
+-                XButtonState *button_state =  (XButtonState*)class;
+-                for (loop2 = 0; loop2 < button_state->num_buttons; loop2++)
+-                {
+-                    if (button_state->buttons[loop2 / 8] & (1 << (loop2 % 8)))
+-                    {
+-                        rc |= (1<<loop2);
+-                    }
+-                }
+-            }
+-            class = (XInputClass *) ((char *) class + class->length);
+-        }
+-    }
+-    pXFreeDeviceState(state);
+-    button_state[curnum] = rc;
++    if (pressed)
++        button_state[curnum] |= 1u << (x_button - 1);
++    else
++        button_state[curnum] &= ~(1u << (x_button - 1));
+ }
+ 
+ static int cursor_from_device(DWORD deviceid, LPWTI_CURSORS_INFO *cursorp)
+@@ -931,7 +905,7 @@
+ 
+     /* Set cursor to inverted if cursor is the eraser */
+     gMsgPacket.pkStatus = (cursor->TYPE == CSR_TYPE_ERASER ? TPS_INVERT:0);
+-    set_button_state(curnum, button->deviceid);
++    set_button_state(curnum, button->button, event->type == button_press_type);
+     gMsgPacket.pkTime = EVENT_x11_time_to_win32_time(button->time);
+     gMsgPacket.pkSerialNumber = gSerial++;
+     gMsgPacket.pkCursor = curnum;

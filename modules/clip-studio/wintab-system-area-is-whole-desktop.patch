@@ -1,0 +1,29 @@
+--- a/dlls/wintab32/context.c
++++ b/dlls/wintab32/context.c
+@@ -397,11 +397,11 @@
+         {
+             case CTX_SYSEXTX:
+                 if(lpOutput != NULL)
+-                    *(LONG*)lpOutput = GetSystemMetrics(SM_CXSCREEN);
++                    *(LONG*)lpOutput = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+                 return sizeof(LONG);
+             case CTX_SYSEXTY:
+                 if(lpOutput != NULL)
+-                    *(LONG*)lpOutput = GetSystemMetrics(SM_CYSCREEN);
++                    *(LONG*)lpOutput = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+                 return sizeof(LONG);
+            /* No action, delegate to X11Drv */
+         }
+@@ -417,8 +417,10 @@
+             /*  Handle system extents here, as we can use user32.dll code to set them */
+             if(wCategory == WTI_DEFSYSCTX || wCategory == WTI_DDCTXS)
+             {
+-                buf.lcSysExtX = GetSystemMetrics(SM_CXSCREEN);
+-                buf.lcSysExtY = GetSystemMetrics(SM_CYSCREEN);
++                buf.lcSysOrgX = GetSystemMetrics(SM_XVIRTUALSCREEN);
++                buf.lcSysOrgY = GetSystemMetrics(SM_YVIRTUALSCREEN);
++                buf.lcSysExtX = GetSystemMetrics(SM_CXVIRTUALSCREEN);
++                buf.lcSysExtY = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+             }
+ 
+             if (bUnicode)

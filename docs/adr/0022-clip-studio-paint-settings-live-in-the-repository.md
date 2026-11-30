@@ -15,11 +15,9 @@ linked: the Paint settings folder
 so a setting changed in the app becomes a change in git, and every machine that
 runs this config gets the same settings.
 
-The first contents came from the Windows install. One value was changed on the
-way in: the tablet's "Use mouse mode" is on and the tablet maps to monitor 1,
-because under XWayland Wine reports the pen tip as the wrong button and Clip
-Studio never sees the pen touch down otherwise. A bats test checks the stored
-value.
+The first contents came from the Windows install. The tablet is set to plain
+Wintab with "Use mouse mode" off, which needs the patched Wine described in
+ADR-0016. A bats test checks the stored value.
 
 Clip Studio Paint is installed only on GEN-DPC, the host with the pen tablet.
 The preferences database also holds values that belong to one machine, such as

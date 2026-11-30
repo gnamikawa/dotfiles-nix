@@ -100,12 +100,16 @@ also skips the HTML engine registering itself, which leaves Clip Studio's web
 panels reloading forever (ADR-0016). Repair a prefix made that way with
 `wine regsvr32 mshtml.dll` once Gecko is installed.
 
-For the pen: under XWayland, Wine 11.16 reports the pen tip to Wintab as button
-1 instead of 0, so Clip Studio's plain Wintab mode never sees the pen touch
-down. In Clip Studio, set File → Preferences → Tablet to Wintab with "Use mouse
-mode in setting of tablet driver" on. Clip Studio then takes position and
-pen-down from the mouse and only pressure and tilt from Wintab. This setting is
-already on in the preferences the repository stores, below.
+For the pen: in Clip Studio, File → Preferences → Tablet is set to Wintab with
+"Use mouse mode in setting of tablet driver" off. The preferences the repository
+stores, below, already have this. Plain Wintab works only with the patched Wine
+the clip-studio module builds (ADR-0016); with stock Wine the pen does not touch
+down, or lands on the wrong monitor. Do not turn mouse mode back on: it makes
+quick strokes drag into each other.
+
+To check the pen after a Wine or Hyprland update, start the launcher with
+`WINEDEBUG=+wintab32`, draw, and confirm that no `DUMPPACKET` line has
+`pkButtons: 0` with a pressure above 0.
 
 ## Clip Studio Paint settings
 

@@ -19,6 +19,14 @@ let
     host:
     hostConfigurations.${host}.home.packages
     |> lib.any (package: lib.getName package == "clip-studio-paint");
+  clipStudioWinePatches =
+    hostConfigurations."GEN-DPC".home.packages
+    |> lib.filter (
+      package: (package.meta.priority or 5) < 5 && lib.hasPrefix "wine" (lib.getName package)
+    )
+    |> lib.concatMap (package: package.patches or [ ])
+    |> map (patch: patch |> toString |> baseNameOf);
+  hasWinePatch = name: clipStudioWinePatches |> lib.any (lib.hasSuffix name);
   clipStudioLinkTargets =
     hostConfigurations."GEN-DPC".home.file
     |> lib.filterAttrs (target: _: lib.hasInfix "wineprefixes/clipstudio" target)
@@ -33,6 +41,12 @@ let
         |> everyAndAtLeastOne (line: !(lib.hasInfix "desc:" line));
       "Clip Studio Paint is installed on the desktop, because it is the host with the pen tablet" =
         installsClipStudio "GEN-DPC";
+      "Wine reports the pen tip as Wintab button 0 from each X event, because the X button bitmap numbers from 1 and queried state lags behind the event" =
+        hasWinePatch "wintab-buttons-follow-events.patch";
+      "Wine reports no pressure while the tip is up, because Hyprland drops the final pressure that comes with a quick lift and XWayland repeats the last value while hovering" =
+        hasWinePatch "wintab-hover-has-no-pressure.patch";
+      "Wine's default tablet context covers the whole desktop, because XWayland scales tablet coordinates to the whole X screen, not the primary monitor" =
+        hasWinePatch "wintab-system-area-is-whole-desktop.patch";
       "Clip Studio's settings folders link to the repository, so a setting changed in the app is a change in git" =
         clipStudioLinkTargets
         |> everyAndAtLeastOne (lib.hasInfix "repositories/dotfiles-nix/assets/clip-studio/");

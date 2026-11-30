@@ -1,5 +1,18 @@
-{ pkgs, config, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 let
+  wineWithWintabFixes = pkgs.wineWow64Packages.stagingFull.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ./wintab-buttons-follow-events.patch
+      ./wintab-hover-has-no-pressure.patch
+      ./wintab-system-area-is-whole-desktop.patch
+    ];
+  });
+
   cspenguinSrc = pkgs.fetchFromGitHub {
     owner = "parka6060";
     repo = "CSPenguin-Installer";
@@ -50,7 +63,7 @@ let
 
   clipStudioPaint = pkgs.writeShellApplication {
     name = "clip-studio-paint";
-    runtimeInputs = [ pkgs.wineWow64Packages.stagingFull ];
+    runtimeInputs = [ wineWithWintabFixes ];
     text = launcherPaths + builtins.readFile ./clip-studio-paint.sh;
   };
 
@@ -71,6 +84,7 @@ in
 {
   home.packages = [
     (config.lib.nixGL.wrap clipStudioPaint)
+    (lib.hiPrio (config.lib.nixGL.wrap wineWithWintabFixes))
   ];
 
   home.file = settingsLinks;

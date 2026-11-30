@@ -52,3 +52,56 @@ Microsoft hosts only the latest two major Fixed Versions, so the pinned WebView2
 download eventually disappears and a fresh build then fails at that fetch until
 the version is bumped. Setting up a prefix is a manual, per-user step;
 `docs/maintenance.md` has the steps.
+
+## Pen input: plain Wintab on a patched Wine
+
+Clip Studio reads the pen through Wintab, the tablet interface Wine provides. It
+has two ways to use it. In mouse mode it takes pen-down and pen-up from ordinary
+mouse messages and only pressure and tilt from Wintab. In plain Wintab mode
+every Wintab packet carries its own tip state.
+
+Mouse mode joins quick strokes. Windows hands a program its posted messages (the
+Wintab packets) before its input messages (the mouse button-up), so a busy Clip
+Studio reads the hover packets that follow a lift before it reads the lift, and
+keeps drawing at the lowest pressure until the next touch. Measured with a
+virtual pen, 11 of 12 rows of quick strokes grew a tail; a pause after each lift
+removed them all. No setting removes this, so the stored preferences use plain
+Wintab.
+
+Plain Wintab needed three changes to Wine, kept as patches beside the
+clip-studio module:
+
+- **Buttons follow events** (`wintab-buttons-follow-events.patch`). Wine read
+  the pen's buttons by asking the X server after each button event. It copied
+  X's button bitmap, which numbers from 1, into Wintab's, which numbers from 0,
+  so the tip arrived as the barrel button and Clip Studio never saw a touch. The
+  answer to the query could also still say "down" after a release. Wine now sets
+  and clears each button from the event itself.
+- **No pressure while hovering** (`wintab-hover-has-no-pressure.patch`). On a
+  quick lift, libinput reports the drop to zero pressure inside the tip-up
+  event, and Hyprland 0.56 forwards the tip-up without that pressure. XWayland
+  then repeats the last pressure on every hover movement, and Clip Studio draws
+  the hover as a stroke. In a test of 65 lines, the seven joined lines were
+  exactly the seven whose hover kept a pressure. Wine now reports zero pressure
+  whenever the tip is up, as a hovering pen does on Windows.
+- **The tablet covers the whole desktop**
+  (`wintab-system-area-is-whole-desktop.patch`). XWayland scales tablet
+  coordinates to the whole X screen, the monitors side by side, but a Wine
+  Staging patch makes the default tablet context report only the primary
+  monitor's size. Clip Studio then squeezed the pen's position into that
+  monitor. The context now reports the virtual desktop.
+
+The patched Wine is built from source, which takes tens of minutes and repeats
+whenever nixpkgs updates Wine. On GEN-DPC it is also the `wine` on the `PATH`,
+so the prefix is still opened by one Wine build only. The hover-pressure patch
+works around Hyprland; if Hyprland starts forwarding the pressure that comes
+with tip events, that patch can go.
+
+### Considered options
+
+- **Keep mouse mode.** Rejected: the race between posted and input messages is
+  inside Windows' message queue, so no Wine or Clip Studio setting reaches it.
+- **Fix the stale pressure in Hyprland or XWayland instead of Wine.** Hyprland
+  is the cause, but patching the compositor rebuilds the whole session for one
+  program's sake, and resetting pressure in XWayland changes every X program.
+  The Wine patch stays inside Clip Studio's own Wine.
