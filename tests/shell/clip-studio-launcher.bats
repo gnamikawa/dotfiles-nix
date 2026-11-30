@@ -3,7 +3,8 @@ setup() {
   stubs="$BATS_TEST_TMPDIR/stubs"
   mkdir -p "$stubs"
   printf '#!/bin/sh\necho "$WINEPREFIX|$WINEDLLOVERRIDES|$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|$1"\n' >"$stubs/wine"
-  chmod +x "$stubs/wine"
+  printf '#!/bin/sh\necho "$WINEPREFIX $*" >>"%s"\nrm -f "$WINEPREFIX/drive_c/windows/system32/dcomp.dll"\n' "$BATS_TEST_TMPDIR/wineboot-calls" >"$stubs/wineboot"
+  chmod +x "$stubs/wine" "$stubs/wineboot"
   export PATH="$stubs:$PATH"
 
   dxvk="$BATS_TEST_TMPDIR/dxvk/x64"
@@ -36,6 +37,25 @@ setup() {
   mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
   run bash "$launcher"
   [[ "$output" == *"|d3d11,d3d10core,dxgi,dcomp=n;winemenubuilder.exe,MicrosoftEdgeUpdate.exe=d|"* ]]
+}
+
+@test "a new Wine build updates the prefix first, because Wine's own check compares Nix store timestamps that never change" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  bash "$launcher"
+  [ "$(cat "$BATS_TEST_TMPDIR/wineboot-calls")" = "$CLIP_STUDIO_PREFIX -u" ]
+}
+
+@test "the Wine build that last updated the prefix does not update it again, so an ordinary start stays fast" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  bash "$launcher"
+  bash "$launcher"
+  [ "$(wc -l <"$BATS_TEST_TMPDIR/wineboot-calls")" -eq 1 ]
+}
+
+@test "the DLL links are made after the prefix update, because the update rewrites Wine's own DLLs in system32" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  bash "$launcher"
+  [ -L "$CLIP_STUDIO_PREFIX/drive_c/windows/system32/dcomp.dll" ]
 }
 
 @test "WebView2 gets its store path through Wine's Z: drive, written with backslashes" {

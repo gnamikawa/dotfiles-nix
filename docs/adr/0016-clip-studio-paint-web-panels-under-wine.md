@@ -53,6 +53,33 @@ download eventually disappears and a fresh build then fails at that fetch until
 the version is bumped. Setting up a prefix is a manual, per-user step;
 `docs/maintenance.md` has the steps.
 
+## Keeping the prefix in step with the Wine build
+
+A prefix holds copies of Wine's own DLLs, made when the prefix was created. Wine
+refreshes them when it sees that it is newer than the prefix, by comparing the
+time stamp of its `wine.inf` with one the prefix keeps. Every file in the Nix
+store carries the same fixed time stamp, so on NixOS that comparison never finds
+a difference and the prefix never updates.
+
+That broke the store and sign-in panels. A later Wine moved three `netapi32.dll`
+functions into `dsrole.dll` and `wkscli.dll`, forwarding to them. The prefix,
+made with the earlier Wine, had neither file, so the forwarded functions failed
+to load. WebView2 loads them a minute after starting, and Edge treats a function
+that fails to load that way as fatal: its crash dumps named `NETAPI32.dll` with
+error 127, the code for a missing function. The panel drew, then went blank.
+
+So the launcher keeps its own record: the store path of the Wine it last updated
+the prefix with, in the prefix's `.nix-wine-build`. When the running Wine
+differs, it runs `wineboot -u` before starting Clip Studio, and links the DXVK
+and DirectComposition DLLs only afterwards, because the update rewrites Wine's
+DLLs in `system32`.
+
+This reaches into the prefix, which the repository does not declare, from code
+that runs without anyone watching. It is the same exception the DLL links
+already make, accepted because the launcher is what ties the prefix to the
+Nix-built Wine: leaving the update to a manual step would break the panels again
+after every Wine change, the patched rebuilds included.
+
 ## Pen input: plain Wintab on a patched Wine
 
 Clip Studio reads the pen through Wintab, the tablet interface Wine provides. It

@@ -95,6 +95,10 @@ The launcher expects it at `~/.local/share/wineprefixes/clipstudio`, or at
    (`wine explorer /desktop=CSPSetup,1600x1000 …`). Its window stays white under
    Hyprland otherwise.
 
+The launcher runs `wineboot -u` on its own the first time each Wine build
+starts, and records that build in the prefix's `.nix-wine-build` (ADR-0016).
+Deleting that file makes the next start update the prefix again.
+
 Let Gecko install when the prefix asks. Disabling `mshtml` to dodge the prompt
 also skips the HTML engine registering itself, which leaves Clip Studio's web
 panels reloading forever (ADR-0016). Repair a prefix made that way with

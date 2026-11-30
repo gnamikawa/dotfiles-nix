@@ -9,6 +9,13 @@ fi
 
 export WINEPREFIX="$prefix"
 
+wine_build="$(readlink -f "$(command -v wine)")"
+wine_build_stamp="$prefix/.nix-wine-build"
+if [[ ! -f $wine_build_stamp || "$(<"$wine_build_stamp")" != "$wine_build" ]]; then
+  WINEDLLOVERRIDES="winemenubuilder.exe=d" wineboot -u
+  printf '%s\n' "$wine_build" >"$wine_build_stamp"
+fi
+
 for dll in "$dxvk_dir/d3d11.dll" "$dxvk_dir/d3d10core.dll" "$dxvk_dir/dxgi.dll" "$dcomp_dll"; do
   ln -sf "$dll" "$system32/${dll##*/}"
 done
