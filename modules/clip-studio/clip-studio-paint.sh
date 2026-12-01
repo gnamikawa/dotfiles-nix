@@ -8,6 +8,7 @@ if [[ ! -d $system32 ]]; then
 fi
 
 export WINEPREFIX="$prefix"
+export FONTCONFIG_FILE="$fonts_conf"
 
 wine_build="$(readlink -f "$(command -v wine)")"
 wine_build_stamp="$prefix/.nix-wine-build"

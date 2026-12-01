@@ -156,3 +156,25 @@ alpha and are not affected.
   rule.** Rejected after trying it: the menus and dropdowns are untitled too,
   and Hyprland can't match on size, opacity or window type, so the rule hid the
   menus with the helpers.
+
+## Clip Studio's own font list
+
+On Windows a system service keeps the list of installed fonts, and DirectWrite
+hands it out ready-made. Wine's DirectWrite has no such cache: every start opens
+each font fontconfig lists, one after another, before Clip Studio's window
+appears. With the system's 2,578 font faces (mostly Noto's many scripts) that
+took about half a minute.
+
+The launcher points Wine at its own fonts.conf (`modules/clip-studio/fonts.nix`)
+that lists only Noto Sans and Noto Serif for English and Noto Sans CJK for
+Japanese; the CJK file also carries the Chinese and Korean variants. The rest of
+the desktop keeps all its fonts. The Microsoft core fonts that winetricks put
+inside the prefix still load. To use another font in Clip Studio, add it to
+`fonts.nix`; the check `clip-studio-sees-only-english-and-japanese-fonts` lists
+the families it allows.
+
+### Considered options
+
+- **Patch Wine's DirectWrite to keep its font list between starts**, as Windows
+  does. Deferred: it is the real fix and keeps every font, but it is a large
+  patch. Worth it once the font list grows.

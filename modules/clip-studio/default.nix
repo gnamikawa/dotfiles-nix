@@ -60,6 +60,7 @@ let
     dxvk_dir=${pkgs.dxvk.bin}/x64
     dcomp_dll=${dcomp}/bin/dcomp.dll
     webview2_dir=${webview2}
+    fonts_conf=${import ./fonts.nix { inherit pkgs; }}
   '';
 
   clipStudioPaint = pkgs.writeShellApplication {

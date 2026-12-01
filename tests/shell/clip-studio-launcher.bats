@@ -2,7 +2,7 @@ setup() {
   launcher="$BATS_TEST_TMPDIR/clip-studio-paint"
   stubs="$BATS_TEST_TMPDIR/stubs"
   mkdir -p "$stubs"
-  printf '#!/bin/sh\necho "$WINEPREFIX|$WINEDLLOVERRIDES|$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|$1"\n' >"$stubs/wine"
+  printf '#!/bin/sh\necho "$WINEPREFIX|$WINEDLLOVERRIDES|$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|$1|$FONTCONFIG_FILE"\n' >"$stubs/wine"
   printf '#!/bin/sh\necho "$WINEPREFIX $*" >>"%s"\nrm -f "$WINEPREFIX/drive_c/windows/system32/dcomp.dll"\n' "$BATS_TEST_TMPDIR/wineboot-calls" >"$stubs/wineboot"
   chmod +x "$stubs/wine" "$stubs/wineboot"
   export PATH="$stubs:$PATH"
@@ -14,6 +14,7 @@ setup() {
     echo "dxvk_dir=$dxvk"
     echo "dcomp_dll=$BATS_TEST_TMPDIR/dcomp.dll"
     echo "webview2_dir=/nix/store/webview2"
+    echo "fonts_conf=/nix/store/clip-studio-fonts.conf"
     cat "$CLIP_STUDIO_LAUNCHER_SH"
   } >"$launcher"
   export CLIP_STUDIO_PREFIX="$BATS_TEST_TMPDIR/prefix"
@@ -62,4 +63,10 @@ setup() {
   mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
   run bash "$launcher"
   [[ "$output" == *'|Z:\nix\store\webview2|'* ]]
+}
+
+@test "Wine reads Clip Studio's own font list, because DirectWrite opens every listed font on each start" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  run bash "$launcher"
+  [[ "$output" == *"|/nix/store/clip-studio-fonts.conf" ]]
 }
