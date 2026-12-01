@@ -1,7 +1,3 @@
-# The fonts.conf Clip Studio Paint's Wine reads instead of the system's.
-# Wine's DirectWrite opens every font fontconfig lists, one after another, each
-# time it starts, so this lists only the fonts for English and Japanese.
-# Add a font here to make it available in Clip Studio.
 { pkgs }:
 
 let
