@@ -11,6 +11,7 @@ let
       ./wintab-hover-has-no-pressure.patch
       ./wintab-system-area-is-whole-desktop.patch
       ./transparent-layered-windows-stay-unmapped.patch
+      ./host-fonts-are-not-reloaded-from-the-registry.patch
     ];
   });
 

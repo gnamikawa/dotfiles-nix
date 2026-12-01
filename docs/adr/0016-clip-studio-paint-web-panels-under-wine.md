@@ -173,13 +173,28 @@ inside the prefix still load. To use another font in Clip Studio, add it to
 `fonts.nix`; the check `clip-studio-sees-only-english-and-japanese-fonts` lists
 the families it allows.
 
-Wine also writes every font it finds into the registry, and on the next start
-loads any font the registry names by full path. A font loaded that way never
-counts as gone, so a shorter fonts.conf alone changed nothing: the prefix had
-804 such entries, the old fonts plus a copy for each older store path. So
-whenever the fonts.conf changes, the launcher deletes every font registered by a
-Unix (`Z:\`) path and lets Wine register the current list again. The fonts
-inside the prefix are registered by file name and stay.
+A shorter fonts.conf alone changed nothing, because of how Wine keeps host fonts
+in the registry. Every Wine process registers the fonts fontconfig lists under
+`HKLM\...\Fonts` and `External Fonts`, and DirectWrite builds its font list from
+`HKLM\...\Fonts`. At start, Wine also loads every font that key names by full
+path, before it removes host fonts fontconfig no longer lists. A font loaded
+that way counts as present, so it was never removed: the prefix held 804 such
+entries, the old fonts plus a copy for each older store path. Any Wine program
+run in the prefix without Clip Studio's fonts.conf (winetricks, a bare `wine`)
+put the whole system list back.
+
+`host-fonts-are-not-reloaded-from-the-registry.patch` makes that loader skip
+fonts also listed under `External Fonts`, which are the ones Wine copied in from
+the host. The host font scan decides whether they are still there, and Wine's
+own cleanup drops the rest. This runs in the first process of each Wine session,
+before the session's font cache is written and before Clip Studio's DirectWrite
+reads the key. Fonts installed inside the prefix are registered by file name and
+are not affected.
+
+A launcher step that deleted the entries with `regedit` was tried first and
+dropped. `wine regedit` returns before the import finishes, so Clip Studio read
+a half-cleaned key. And each Wine helper it ran took about 8 seconds to start
+while the stale fonts were still registered.
 
 Clip Studio also runs with Wine's own gdiplus (`gdiplus=b`) instead of the
 native one winetricks installed. The native gdiplus asks for font files by

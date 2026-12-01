@@ -49,6 +49,8 @@ let
         hasWinePatch "wintab-system-area-is-whole-desktop.patch";
       "Wine leaves a layered window unmapped while its alpha is zero, because Windows shows such a window as nothing and Clip Studio keeps several open as invisible helpers" =
         hasWinePatch "transparent-layered-windows-stay-unmapped.patch";
+      "Wine does not reload host fonts from the registry, because a font loaded that way counts as present after the host drops it, so Clip Studio's short font list would never take effect" =
+        hasWinePatch "host-fonts-are-not-reloaded-from-the-registry.patch";
       "Clip Studio's settings folders link to the repository, so a setting changed in the app is a change in git" =
         clipStudioLinkTargets
         |> everyAndAtLeastOne (lib.hasInfix "repositories/dotfiles-nix/assets/clip-studio/");

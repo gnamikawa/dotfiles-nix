@@ -2,26 +2,7 @@ setup() {
   launcher="$BATS_TEST_TMPDIR/clip-studio-paint"
   stubs="$BATS_TEST_TMPDIR/stubs"
   mkdir -p "$stubs"
-  cat >"$stubs/wine" <<EOF
-#!/bin/sh
-case "\$1" in
-  reg)
-    if [ "\$3" = 'HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts' ]; then
-      printf '\r\n%s\r\n' "\$3"
-      printf '    Arial (TrueType)    REG_SZ    arial.ttf\r\n'
-      printf '    Noto Serif Khitan (TrueType)    REG_SZ    Z:\\\\nix\\\\store\\\\old-noto\\\\Khitan.otf\r\n'
-      printf '    @Noto Sans CJK JP (TrueType)    REG_SZ    Z:\\\\nix\\\\store\\\\clip-studio-fonts\\\\NotoSansCJK.ttc\r\n'
-    fi
-    ;;
-  regedit)
-    cp "\$WINEPREFIX/drive_c/forget-fonts.reg" "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
-    echo "\$WINEPREFIX \$*" >>"$BATS_TEST_TMPDIR/regedit-calls"
-    ;;
-  *)
-    echo "\$WINEPREFIX|\$WINEDLLOVERRIDES|\$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|\$1|\$FONTCONFIG_FILE"
-    ;;
-esac
-EOF
+  printf '#!/bin/sh\necho "$WINEPREFIX|$WINEDLLOVERRIDES|$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|$1|$FONTCONFIG_FILE"\n' >"$stubs/wine"
   printf '#!/bin/sh\necho "$WINEPREFIX $*" >>"%s"\nrm -f "$WINEPREFIX/drive_c/windows/system32/dcomp.dll"\n' "$BATS_TEST_TMPDIR/wineboot-calls" >"$stubs/wineboot"
   chmod +x "$stubs/wine" "$stubs/wineboot"
   export PATH="$stubs:$PATH"
@@ -29,7 +10,9 @@ EOF
   dxvk="$BATS_TEST_TMPDIR/dxvk/x64"
   mkdir -p "$dxvk"
   touch "$dxvk/d3d11.dll" "$dxvk/d3d10core.dll" "$dxvk/dxgi.dll" "$BATS_TEST_TMPDIR/dcomp.dll"
+  write_shell_application_options="set -o errexit -o nounset -o pipefail"
   {
+    echo "$write_shell_application_options"
     echo "dxvk_dir=$dxvk"
     echo "dcomp_dll=$BATS_TEST_TMPDIR/dcomp.dll"
     echo "webview2_dir=/nix/store/webview2"
@@ -88,25 +71,4 @@ EOF
   mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
   run bash "$launcher"
   [[ "$output" == *"|/nix/store/clip-studio-fonts.conf" ]]
-}
-
-@test "a new font list drops every font registered by Unix path, because Wine keeps loading any font the registry names by full path" {
-  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
-  bash "$launcher"
-  grep -qF '"Noto Serif Khitan (TrueType)"=-' "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
-  grep -qF '"@Noto Sans CJK JP (TrueType)"=-' "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
-}
-
-@test "fonts installed inside the prefix stay registered when the font list changes" {
-  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
-  bash "$launcher"
-  [ -f "$BATS_TEST_TMPDIR/forgotten-fonts.reg" ]
-  ! grep -qF 'Arial' "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
-}
-
-@test "the font list that last cleaned the registry does not clean it again, so an ordinary start stays fast" {
-  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
-  bash "$launcher"
-  bash "$launcher"
-  [ "$(wc -l <"$BATS_TEST_TMPDIR/regedit-calls")" -eq 1 ]
 }

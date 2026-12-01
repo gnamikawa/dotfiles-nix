@@ -1,0 +1,46 @@
+--- a/dlls/win32u/font.c
++++ b/dlls/win32u/font.c
+@@ -6662,9 +6662,10 @@
+     KEY_VALUE_FULL_INFORMATION *enum_info = (KEY_VALUE_FULL_INFORMATION *)value_buffer;
+     WCHAR value[LF_FULLFACESIZE + 12], *tmp, *path;
+     DWORD i = 0, dlen;
+-    HKEY hkey;
++    HKEY hkey, external_key = 0;
+ 
+     static const WCHAR dot_fonW[] = {'.','f','o','n',0};
++    static const WCHAR external_fontsW[] = {'E','x','t','e','r','n','a','l',' ','F','o','n','t','s'};
+ 
+     /* Look under HKLM\Software\Microsoft\Windows[ NT]\CurrentVersion\Fonts
+        for any fonts not installed in %WINDOWSDIR%\Fonts.  They will have their
+@@ -6676,6 +6677,9 @@
+         hkey = reg_open_key( NULL, fonts_winnt_config_keyW, sizeof(fonts_winnt_config_keyW) );
+     if (!hkey) return;
+ 
++    if (wine_fonts_key)
++        external_key = reg_open_key( wine_fonts_key, external_fontsW, sizeof(external_fontsW) );
++
+     while (reg_enum_value( hkey, i++, enum_info, sizeof(value_buffer), value, sizeof(value) ))
+     {
+         if (enum_info->Type != REG_SZ) continue;
+@@ -6683,6 +6687,13 @@
+         if (find_face_from_full_name( value )) continue;
+         if (tmp && !*tmp) *tmp = ' ';
+ 
++        if (external_key && query_reg_value( external_key, value, info, sizeof(value_buffer) ))
++        {
++            TRACE( "skipping host font %s, the host font scan decides if it is still there\n",
++                   debugstr_w(value) );
++            continue;
++        }
++
+         if (!(dlen = query_reg_value( hkey, value, info, sizeof(value_buffer) )) ||
+             info->Type != REG_SZ)
+         {
+@@ -6698,6 +6709,7 @@
+             add_system_font_resource( path, ADDFONT_ALLOW_BITMAP );
+         free( path );
+     }
++    if (external_key) NtClose( external_key );
+     NtClose( hkey );
+ }
+ 
