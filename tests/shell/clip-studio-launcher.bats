@@ -2,7 +2,26 @@ setup() {
   launcher="$BATS_TEST_TMPDIR/clip-studio-paint"
   stubs="$BATS_TEST_TMPDIR/stubs"
   mkdir -p "$stubs"
-  printf '#!/bin/sh\necho "$WINEPREFIX|$WINEDLLOVERRIDES|$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|$1|$FONTCONFIG_FILE"\n' >"$stubs/wine"
+  cat >"$stubs/wine" <<EOF
+#!/bin/sh
+case "\$1" in
+  reg)
+    if [ "\$3" = 'HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts' ]; then
+      printf '\r\n%s\r\n' "\$3"
+      printf '    Arial (TrueType)    REG_SZ    arial.ttf\r\n'
+      printf '    Noto Serif Khitan (TrueType)    REG_SZ    Z:\\\\nix\\\\store\\\\old-noto\\\\Khitan.otf\r\n'
+      printf '    @Noto Sans CJK JP (TrueType)    REG_SZ    Z:\\\\nix\\\\store\\\\clip-studio-fonts\\\\NotoSansCJK.ttc\r\n'
+    fi
+    ;;
+  regedit)
+    cp "\$WINEPREFIX/drive_c/forget-fonts.reg" "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
+    echo "\$WINEPREFIX \$*" >>"$BATS_TEST_TMPDIR/regedit-calls"
+    ;;
+  *)
+    echo "\$WINEPREFIX|\$WINEDLLOVERRIDES|\$WEBVIEW2_BROWSER_EXECUTABLE_FOLDER|\$1|\$FONTCONFIG_FILE"
+    ;;
+esac
+EOF
   printf '#!/bin/sh\necho "$WINEPREFIX $*" >>"%s"\nrm -f "$WINEPREFIX/drive_c/windows/system32/dcomp.dll"\n' "$BATS_TEST_TMPDIR/wineboot-calls" >"$stubs/wineboot"
   chmod +x "$stubs/wine" "$stubs/wineboot"
   export PATH="$stubs:$PATH"
@@ -34,10 +53,10 @@ setup() {
   done
 }
 
-@test "native DLLs win for this run only, and Wine's menu builder and Edge's updater stay off" {
+@test "native DLLs win for this run only, Wine's own gdiplus replaces the native one that looks up fonts by upper-cased path, and Wine's menu builder and Edge's updater stay off" {
   mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
   run bash "$launcher"
-  [[ "$output" == *"|d3d11,d3d10core,dxgi,dcomp=n;winemenubuilder.exe,MicrosoftEdgeUpdate.exe=d|"* ]]
+  [[ "$output" == *"|d3d11,d3d10core,dxgi,dcomp=n;gdiplus=b;winemenubuilder.exe,MicrosoftEdgeUpdate.exe=d|"* ]]
 }
 
 @test "a new Wine build updates the prefix first, because Wine's own check compares Nix store timestamps that never change" {
@@ -69,4 +88,25 @@ setup() {
   mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
   run bash "$launcher"
   [[ "$output" == *"|/nix/store/clip-studio-fonts.conf" ]]
+}
+
+@test "a new font list drops every font registered by Unix path, because Wine keeps loading any font the registry names by full path" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  bash "$launcher"
+  grep -qF '"Noto Serif Khitan (TrueType)"=-' "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
+  grep -qF '"@Noto Sans CJK JP (TrueType)"=-' "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
+}
+
+@test "fonts installed inside the prefix stay registered when the font list changes" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  bash "$launcher"
+  [ -f "$BATS_TEST_TMPDIR/forgotten-fonts.reg" ]
+  ! grep -qF 'Arial' "$BATS_TEST_TMPDIR/forgotten-fonts.reg"
+}
+
+@test "the font list that last cleaned the registry does not clean it again, so an ordinary start stays fast" {
+  mkdir -p "$CLIP_STUDIO_PREFIX/drive_c/windows/system32"
+  bash "$launcher"
+  bash "$launcher"
+  [ "$(wc -l <"$BATS_TEST_TMPDIR/regedit-calls")" -eq 1 ]
 }
