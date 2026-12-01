@@ -32,7 +32,7 @@ forget_unix_path_fonts() {
     printf '\r\n[%s]\r\n' "$key" >>"$reg_file"
     while IFS= read -r line; do
       line="${line%$'\r'}"
-      [[ $line == *'    REG_SZ    Z:\'* ]] || continue
+      [[ $line == *"    REG_SZ    Z:\\"* ]] || continue
       name="${line#    }"
       name="${name%%    REG_SZ    *}"
       name="${name//\\/\\\\}"

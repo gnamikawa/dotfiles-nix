@@ -17,6 +17,9 @@ let
         pkgs.sqlite
       ]
     }:$PATH
+    # writeShellApplication runs shellcheck at build time and fails on any finding.
+    # The launcher's store paths are prepended at build time, hence SC2154.
+    ${pkgs.shellcheck}/bin/shellcheck --shell=bash --exclude=SC2154 "$CLIP_STUDIO_LAUNCHER_SH"
     ${pkgs.bats}/bin/bats --print-output-on-failure ${./shell}
     touch "$out"
   '';
