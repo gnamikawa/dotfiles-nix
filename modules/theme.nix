@@ -30,6 +30,7 @@ let
 in
 {
   imports = [
+    ./display-fonts.nix
     ./gtk.nix
     ./qt.nix
   ];
