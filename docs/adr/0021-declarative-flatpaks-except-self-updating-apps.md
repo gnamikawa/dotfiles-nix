@@ -49,5 +49,8 @@ uses. Installing a Flatpak by hand is not a supported way to keep it.
   degraded. The run at the next login applies the config instead.
 - To upgrade OpenToonz, replace its `commit` with a newer one from
   `flatpak remote-info --user flathub io.github.OpenToonz`.
+- OpenToonz is given the Wayland socket through `overrides`. Its Flathub
+  manifest only grants X11, and under XWayland the NVIDIA driver gives it no
+  OpenGL context (`makeCurrent() failed`), so its main window never appears.
 - The system Flatpak installation, which system-nix enables and which holds
   shared runtimes such as the NVIDIA GL driver, is not managed here.

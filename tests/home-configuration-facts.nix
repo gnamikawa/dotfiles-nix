@@ -72,6 +72,9 @@ let
         discordFlatpak != null && discordFlatpak.commit == null;
       "OpenToonz is pinned to a commit, because it does not update itself and a rebuild should download nothing until the pin changes" =
         opentoonzFlatpak != null && opentoonzFlatpak.commit != null;
+      "OpenToonz gets the Wayland socket, because under XWayland the NVIDIA driver gives it no OpenGL context and its main window never appears" =
+        builtins.elem "wayland"
+          config.services.flatpak.overrides.settings."io.github.OpenToonz".Context.sockets;
       "Flatpak apps and remotes this config does not declare are removed, because the config owns the whole user Flatpak installation" =
         config.services.flatpak.uninstallUnmanaged;
     };
