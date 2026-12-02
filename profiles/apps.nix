@@ -12,6 +12,7 @@
     ../modules/discord.nix
     ../modules/nvidia.nix
     ../modules/user-applications.nix
+    ../modules/blender
     ../modules/etc.nix
   ];
 }

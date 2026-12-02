@@ -1,6 +1,5 @@
 {
   pkgs,
-  bleedingEdge,
   config,
   ...
 }:
@@ -31,7 +30,6 @@ let
 
   creativeAndMedia = [
     pkgs.krita
-    bleedingEdge.blender
     purerefWithoutNetwork
     pkgs.mpv
     pkgs.audacity

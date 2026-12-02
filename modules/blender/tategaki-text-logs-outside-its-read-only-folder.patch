@@ -1,0 +1,24 @@
+diff --git a/__init__.py b/__init__.py
+index d042c4a..2339e19 100644
+--- a/__init__.py
++++ b/__init__.py
+@@ -3,6 +3,7 @@ from logging import getLogger, StreamHandler, Formatter, handlers, DEBUG, INFO
+ import sys
+ import os
+ import datetime
++import tempfile
+ 
+ # import bpy
+ 
+@@ -53,8 +54,9 @@ def setup_logger(log_folder: str, modname=__name__):
+ 
+ 
+ # log周りの設定
+-scripts_dir = os.path.dirname(os.path.abspath(__file__))
+-log_folder = os.path.join(scripts_dir, "log", f"{datetime.date.today()}.log")
++log_folder = os.path.join(
++    tempfile.gettempdir(), f"tategaki-text-{datetime.date.today()}.log"
++)
+ logger = setup_logger(log_folder, modname=__name__)
+ logger.debug("hello")
+ 

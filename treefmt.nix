@@ -16,6 +16,8 @@
 
   programs.shfmt.enable = true;
 
+  programs.ruff-format.enable = true;
+
   settings.global.excludes = [
     "flake.lock"
     ".gitignore"
