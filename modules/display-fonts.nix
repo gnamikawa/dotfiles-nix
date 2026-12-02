@@ -20,7 +20,7 @@ let
       sourceRoot = ".";
       installPhase = ''
         runHook preInstall
-        find . -name '*.${format}' -exec install -Dm644 -t "$out/share/fonts/${fontDirectories.${format}}/${pname}" {} +
+        find . -iname '*.${format}' -exec install -Dm644 -t "$out/share/fonts/${fontDirectories.${format}}/${pname}" {} +
         runHook postInstall
       '';
       meta = { inherit license homepage; };
@@ -36,6 +36,35 @@ let
     };
     license = pkgs.lib.licenses.ofl;
     homepage = "https://zone108.main.jp/index.php?view=korota&lang=ja";
+  };
+
+  ankoku-zonji = installFonts {
+    pname = "ankoku-zonji";
+    version = "1.0-2026-10-18";
+    src = pkgs.fetchurl {
+      url = "https://www.ankokukoubou.com/font/ankokuzonji.zip";
+      hash = "sha256-YZjE+/ICCFdEh15MqMaEvmZ2U0bIPHPjAd7JjFKcZFU=";
+    };
+    format = "ttf";
+    license = pkgs.lib.licenses.unfree // {
+      url = "https://www.ankokukoubou.com/font/ankokuzonji.htm";
+    };
+    homepage = "https://www.ankokukoubou.com/font/ankokuzonji.htm";
+  };
+
+  g-comic-horror = installFonts {
+    pname = "g-comic-horror";
+    version = "0.11";
+    src = pkgs.fetchurl {
+      name = "g-comic-horror.zip";
+      url = "https://drive.google.com/uc?export=download&id=1Qp4Ri56DLhWwgHqZtHxgzNfqWn4TEyXb";
+      hash = "sha256-8ghsYPO0y6754xHcld7emNxkv6POxvpDKWH8hWhPJOo=";
+    };
+    format = "ttf";
+    license = pkgs.lib.licenses.unfree // {
+      url = "https://material.animehack.jp/font_gcomichorror.html";
+    };
+    homepage = "https://material.animehack.jp/font_gcomichorror.html";
   };
 
   fz-gitta = installFonts {
@@ -105,8 +134,10 @@ let
 in
 {
   home.packages = [
+    ankoku-zonji
     fz-gitta
     fz-korota
+    g-comic-horror
     rinmincho
     umeboshi-natural
     umeboshi-zatumemo
