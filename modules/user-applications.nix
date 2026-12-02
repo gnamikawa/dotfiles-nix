@@ -1,4 +1,9 @@
-{ pkgs, config, ... }:
+{
+  pkgs,
+  bleedingEdge,
+  config,
+  ...
+}:
 let
   launchers = with pkgs; [ dmenu ];
 
@@ -24,12 +29,12 @@ let
 
   purerefWithoutNetwork = pkgs.pureref.override { blockNetwork = true; };
 
-  creativeAndMedia = with pkgs; [
-    krita
-    blender
+  creativeAndMedia = [
+    pkgs.krita
+    bleedingEdge.blender
     purerefWithoutNetwork
-    mpv
-    audacity
+    pkgs.mpv
+    pkgs.audacity
   ];
 
   documentsAndOffice = with pkgs; [

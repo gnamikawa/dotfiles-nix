@@ -5,6 +5,7 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs-bleeding-edge.url = "github:nixos/nixpkgs/nixos-unstable";
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -32,6 +33,7 @@
     {
       self,
       nixpkgs,
+      nixpkgs-bleeding-edge,
       nur,
       home-manager,
       nixgl,
@@ -47,6 +49,11 @@
 
       pkgs = import nixpkgs {
         inherit system overlays;
+        config.allowUnfree = true;
+      };
+
+      bleedingEdge = import nixpkgs-bleeding-edge {
+        inherit system;
         config.allowUnfree = true;
       };
 
@@ -80,6 +87,7 @@
           sessionLock
           nixgl
           nix-flatpak
+          bleedingEdge
           ;
         inherit (agsPackages) agsFull;
       };

@@ -79,6 +79,15 @@ be fuzzy; tolerated deliberately.
 Desktop/GUI applications chosen by the user. Anything useful without a display
 belongs in CLI tools instead.
 
+### Bleeding-edge source
+
+A second copy of nixpkgs (the flake input `nixpkgs-bleeding-edge`, handed to
+modules as `bleedingEdge`), locked separately from the main `nixpkgs`. Apps that
+should always be the newest release come from it: currently Firefox, Blender and
+Obsidian. Updating it (`nix flake update nixpkgs-bleeding-edge`) moves only
+those apps and leaves the rest of the system exactly as it was. An app moves
+here by name, one at a time; everything else stays on the main `nixpkgs`.
+
 ### CLI tools
 
 Terminal-only tools — everything in this bundle must be useful on a headless

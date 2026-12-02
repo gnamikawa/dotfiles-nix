@@ -1,4 +1,9 @@
-{ pkgs, config, ... }:
+{
+  pkgs,
+  bleedingEdge,
+  config,
+  ...
+}:
 let
   toolbarLayout = builtins.toJSON {
     placements = {
@@ -57,7 +62,7 @@ in
 {
   programs.firefox = {
     enable = true;
-    package = config.lib.nixGL.wrap pkgs.firefox;
+    package = config.lib.nixGL.wrap bleedingEdge.firefox;
     nativeMessagingHosts = [ pkgs.keepassxc ];
     configPath = ".mozilla/firefox";
     profiles.minimal = {

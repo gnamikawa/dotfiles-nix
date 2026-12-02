@@ -1,6 +1,6 @@
-{ pkgs, config, ... }:
+{ bleedingEdge, config, ... }:
 {
   home.packages = [
-    (config.lib.nixGL.wrap pkgs.obsidian)
+    (config.lib.nixGL.wrap bleedingEdge.obsidian)
   ];
 }
