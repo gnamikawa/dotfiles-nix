@@ -131,6 +131,47 @@ let
     };
     homepage = "https://moji-waku.com/zudenpippi/";
   };
+  googleFontsRevision = "5174b3333331c966c38f4355d50b03ca1c1df2f9";
+
+  googleFontFiles = {
+    "hachimarupop/HachiMaruPop-Regular.ttf" = "sha256-eECJEMjxovF0onnLwUhLSLcXgAOeuj/hviv8xdTfP5g=";
+    "yuseimagic/YuseiMagic-Regular.ttf" = "sha256-ggmGFfOe2dpqjMxnS5AG5Jxw3Vt3WnoWl/a+3SLOJaI=";
+    "yomogi/Yomogi-Regular.ttf" = "sha256-NCTjS7lR6Jv13SVUpl2JZDNeo8BWD40eqao1ke9zy6k=";
+    "zenkurenaido/ZenKurenaido-Regular.ttf" = "sha256-WLjZMNn8EMilgQwIW643jay5jQd5Bz7m1T2Rnxnuak8=";
+    "yujisyuku/YujiSyuku-Regular.ttf" = "sha256-gnKOuvyMlzkeLatjNBSoBvNEuOTiIn0wcXnwe1SPymE=";
+    "hinamincho/HinaMincho-Regular.ttf" = "sha256-g5X6+gwnIbS1wnQDHhM2/qD3A9kIsXXuIfi6LxrVZqA=";
+    "kaiseitokumin/KaiseiTokumin-Regular.ttf" = "sha256-P72+xTk2mu0Rux+gzdodGeokbnlRBzVzg9+lYYSKQn0=";
+    "kaiseitokumin/KaiseiTokumin-Medium.ttf" = "sha256-/FisCBRoyjoGyfi4kHf7vwHFdynB1Xh8x/M62z5A1vM=";
+    "kaiseitokumin/KaiseiTokumin-Bold.ttf" = "sha256-RUD2tcMnJKzJxLp3aSGVB43kOk7nYtQ2450y+o0ac8k=";
+    "kaiseitokumin/KaiseiTokumin-ExtraBold.ttf" = "sha256-v0S7PiPMcDv7GREYM/eOZRmY0KKxhj7/nojOyziovFM=";
+    "zenoldmincho/ZenOldMincho-Regular.ttf" = "sha256-TAUaeKIcTo6dzPHHVHdtM/NWuMxu+V2bZHYbm66BS4Q=";
+    "zenoldmincho/ZenOldMincho-Medium.ttf" = "sha256-5gx5YeURDQ8I+QLeQ/5ghl8VOIRf8gksd5g3JX76w78=";
+    "zenoldmincho/ZenOldMincho-SemiBold.ttf" = "sha256-2YuXg2Uggff55mKwVovd6vZGKWLdOe32h4EmjrYOo6A=";
+    "zenoldmincho/ZenOldMincho-Bold.ttf" = "sha256-1rlcH/RcjawVPSiWHkw319A7ZIMwxx+ITRJNxlKhPA0=";
+    "zenoldmincho/ZenOldMincho-Black.ttf" = "sha256-hKgNi8p519lHiTUEWyFu0AOtQP3qX9kRbVJOsm6HLNw=";
+  };
+
+  installGoogleFontFile =
+    path: hash:
+    let
+      file = pkgs.fetchurl {
+        url = "https://raw.githubusercontent.com/google/fonts/${googleFontsRevision}/ofl/${path}";
+        inherit hash;
+      };
+    in
+    ''install -Dm644 ${file} "$out/share/fonts/truetype/google-fonts-selection/${baseNameOf path}"'';
+
+  google-fonts-selection = pkgs.stdenvNoCC.mkDerivation {
+    pname = "google-fonts-selection";
+    version = "0-unstable-${googleFontsRevision}";
+    dontUnpack = true;
+    installPhase =
+      googleFontFiles |> pkgs.lib.mapAttrsToList installGoogleFontFile |> pkgs.lib.concatLines;
+    meta = {
+      license = pkgs.lib.licenses.ofl;
+      homepage = "https://fonts.google.com";
+    };
+  };
 in
 {
   home.packages = [
@@ -138,6 +179,7 @@ in
     fz-gitta
     fz-korota
     g-comic-horror
+    google-fonts-selection
     rinmincho
     umeboshi-natural
     umeboshi-zatumemo
