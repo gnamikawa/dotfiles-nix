@@ -62,6 +62,34 @@ let
     homepage = "https://rinmincho.pages.dev/";
   };
 
+  umeboshiLicense = pkgs.lib.licenses.unfree // {
+    url = "https://font.xxenxx.net/terms-of-service/";
+  };
+
+  umeboshi-zatumemo = installFonts {
+    pname = "umeboshi-zatumemo";
+    version = "2026-05-26";
+    src = pkgs.fetchurl {
+      url = "https://font.xxenxx.net/wp-content/uploads/2026/05/umeboshi_zatumemo.zip";
+      hash = "sha256-z1iUBwf77Tep3sM1E4yrRVu8eU/7Er4CX1e8f+bPaEY=";
+    };
+    format = "ttf";
+    license = umeboshiLicense;
+    homepage = "https://font.xxenxx.net/umeboshizatumemo/";
+  };
+
+  umeboshi-natural = installFonts {
+    pname = "umeboshi-natural";
+    version = "2026-05-26";
+    src = pkgs.fetchurl {
+      url = "https://font.xxenxx.net/wp-content/uploads/2026/05/umeboshi_natural.zip";
+      hash = "sha256-uzXUnjFFJ7OYbb2P8i/cts6v+J6JuMM4JDTbKN6SlgY=";
+    };
+    format = "ttf";
+    license = umeboshiLicense;
+    homepage = "https://font.xxenxx.net/umeboshinatural/";
+  };
+
   zuden-pippi = installFonts {
     pname = "zuden-pippi";
     version = "2026-11-13";
@@ -80,6 +108,8 @@ in
     fz-gitta
     fz-korota
     rinmincho
+    umeboshi-natural
+    umeboshi-zatumemo
     zuden-pippi
   ];
 }
