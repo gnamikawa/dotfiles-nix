@@ -1,0 +1,404 @@
+diff --git a/source/blender/blenkernel/BKE_vfont.hh b/source/blender/blenkernel/BKE_vfont.hh
+index 83f7c84..87e57a0 100644
+--- a/source/blender/blenkernel/BKE_vfont.hh
++++ b/source/blender/blenkernel/BKE_vfont.hh
+@@ -65,6 +65,13 @@ struct EditFont {
+   /** Text selection start/end, see #BKE_vfont_select_get. */
+   int selstart, selend;
+ 
++  /**
++   * Text that an input method is still composing (pre-edit) is shown inline in `textbuf`,
++   * starting at `ime_preedit_start` and spanning `ime_preedit_len` characters.
++   */
++  int ime_preedit_start;
++  int ime_preedit_len;
++
+   /**
+    * Combined styles from #CharInfo.flag for the selected range selected
+    * (only including values from #CU_CHINFO_STYLE_ALL).
+diff --git a/source/blender/blenkernel/BKE_wm_runtime.hh b/source/blender/blenkernel/BKE_wm_runtime.hh
+index e8819c1..fefbd4a 100644
+--- a/source/blender/blenkernel/BKE_wm_runtime.hh
++++ b/source/blender/blenkernel/BKE_wm_runtime.hh
+@@ -140,6 +140,10 @@ struct WindowRuntime {
+    */
+   wmIMEData *ime_data = nullptr;
+   bool ime_data_is_composing = false;
++  /** IME input is enabled for this window (between `wm_window_IME_begin` and `_end`). */
++  bool ime_is_enabled = false;
++  /** IME input was enabled for text object edit-mode rather than a text button. */
++  bool ime_is_text_edit_mode = false;
+ 
+   /** Don't want to include ghost.h stuff. */
+   void *ghostwin = nullptr;
+diff --git a/source/blender/editors/curve/CMakeLists.txt b/source/blender/editors/curve/CMakeLists.txt
+index b6dcb36..2dd9b0b 100644
+--- a/source/blender/editors/curve/CMakeLists.txt
++++ b/source/blender/editors/curve/CMakeLists.txt
+@@ -41,6 +41,10 @@ set(LIB
+   PRIVATE bf::windowmanager
+ )
+ 
++if(WITH_INPUT_IME)
++  add_definitions(-DWITH_INPUT_IME)
++endif()
++
+ blender_add_lib(bf_editor_curve "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
+ 
+ # RNA_prototypes.hh
+diff --git a/source/blender/editors/curve/editfont.cc b/source/blender/editors/curve/editfont.cc
+index f95d68c..dfaa0ac 100644
+--- a/source/blender/editors/curve/editfont.cc
++++ b/source/blender/editors/curve/editfont.cc
+@@ -21,6 +21,7 @@
+ #include "BLI_math_matrix.h"
+ #include "BLI_math_vector.h"
+ #include "BLI_path_utils.hh"
++#include "BLI_rect.h"
+ #include "BLI_string.h"
+ #include "BLI_string_cursor_utf8.h"
+ #include "BLI_utildefines.h"
+@@ -28,6 +29,8 @@
+ #include "DNA_curve_types.h"
+ #include "DNA_object_types.h"
+ #include "DNA_scene_types.h"
++#include "DNA_screen_types.h"
++#include "DNA_space_types.h"
+ #include "DNA_text_types.h"
+ #include "DNA_vfont_types.h"
+ 
+@@ -40,7 +43,9 @@
+ #include "BKE_main.hh"
+ #include "BKE_object.hh"
+ #include "BKE_report.hh"
++#include "BKE_screen.hh"
+ #include "BKE_vfont.hh"
++#include "BKE_wm_runtime.hh"
+ 
+ #include "BLI_string_utf8.h"
+ 
+@@ -59,8 +64,13 @@
+ #include "ED_object.hh"
+ #include "ED_outliner.hh"
+ #include "ED_screen.hh"
++#include "ED_undo.hh"
+ #include "ED_view3d.hh"
+ 
++#ifdef WITH_INPUT_IME
++#  include "wm_window.hh"
++#endif
++
+ #include "UI_interface.hh"
+ #include "UI_interface_layout.hh"
+ 
+@@ -2245,6 +2255,223 @@ void FONT_OT_textbox_remove(wmOperatorType *ot)
+ 
+ /** \} */
+ 
++/* -------------------------------------------------------------------- */
++/** \name Input Method (IME)
++ *
++ * Text an input method is still composing (pre-edit) is shown inline at the cursor and selected,
++ * then replaced by every update. Only committed text stays in the buffer and enters the undo
++ * history.
++ * \{ */
++
++/** Remove the pre-edit text from the buffer, leaving the cursor where it started. */
++static void editfont_ime_preedit_remove(EditFont *ef)
++{
++  if (ef->ime_preedit_len == 0) {
++    return;
++  }
++  const int start = ef->ime_preedit_start;
++  const int len = ef->ime_preedit_len;
++  /* Includes the null terminator. */
++  const int tail_len = (ef->len - (start + len)) + 1;
++  memmove(ef->textbuf + start, ef->textbuf + start + len, sizeof(*ef->textbuf) * tail_len);
++  memmove(ef->textbufinfo + start, ef->textbufinfo + start + len, sizeof(CharInfo) * tail_len);
++  ef->len -= len;
++  ef->pos = start;
++  ef->ime_preedit_len = 0;
++  ef->selstart = ef->selend = 0;
++}
++
++#ifdef WITH_INPUT_IME
++
++/** Insert UTF8 `text` at the cursor, returning how many characters were inserted. */
++static int editfont_ime_insert_utf8(Object *obedit, const std::string &text)
++{
++  if (text.empty()) {
++    return 0;
++  }
++  const int text_len = BLI_strlen_utf8(text.c_str());
++  char32_t *text_utf32 = MEM_new_array_zeroed<char32_t>(text_len + 1, __func__);
++  const int len = BLI_str_utf8_as_utf32(text_utf32, text.c_str(), text_len + 1);
++  int inserted = 0;
++  for (int i = 0; i < len; i++) {
++    inserted += insert_into_textbuf(obedit, text_utf32[i]);
++  }
++  MEM_delete(text_utf32);
++  return inserted;
++}
++
++static int editfont_ime_handler(bContext *C, const wmEvent *event, void * /*userdata*/)
++{
++  if (!ELEM(event->type, WM_IME_COMPOSITE_START, WM_IME_COMPOSITE_EVENT, WM_IME_COMPOSITE_END))
++  {
++    return WM_UI_HANDLER_CONTINUE;
++  }
++  wmWindow *win = CTX_wm_window(C);
++  Object *obedit = CTX_data_edit_object(C);
++  if (!(win && win->runtime->ime_is_text_edit_mode && obedit && obedit->type == OB_FONT)) {
++    return WM_UI_HANDLER_CONTINUE;
++  }
++  Curve *cu = id_cast<Curve *>(obedit->data);
++  EditFont *ef = cu->editfont;
++  if (ef == nullptr) {
++    return WM_UI_HANDLER_CONTINUE;
++  }
++
++  if (event->type == WM_IME_COMPOSITE_START) {
++    editfont_ime_preedit_remove(ef);
++    kill_selection(obedit, 0);
++    ef->ime_preedit_start = ef->pos;
++  }
++  else if (event->type == WM_IME_COMPOSITE_EVENT) {
++    const wmIMEData *ime_data = (event->custom == EVT_DATA_IME) ?
++                                    static_cast<const wmIMEData *>(event->customdata) :
++                                    win->runtime->ime_data;
++    editfont_ime_preedit_remove(ef);
++    if (ime_data && !ime_data->result.empty()) {
++      editfont_ime_insert_utf8(obedit, ime_data->result);
++      text_update_edited(C, obedit, FO_EDIT);
++      ED_undo_push(C, "Insert Text");
++    }
++    ef->ime_preedit_start = ef->pos;
++    if (ime_data && !ime_data->composite.empty()) {
++      const int preedit_len = editfont_ime_insert_utf8(obedit, ime_data->composite);
++      ef->ime_preedit_len = preedit_len;
++      if (preedit_len) {
++        /* Selection is 1-based and inclusive. */
++        ef->selstart = ef->ime_preedit_start + 1;
++        ef->selend = ef->ime_preedit_start + preedit_len;
++        int cursor_len = preedit_len;
++        if (ime_data->cursor_pos >= 0 && ime_data->cursor_pos <= int(ime_data->composite.size()))
++        {
++          cursor_len = int(BLI_strnlen_utf8(ime_data->composite.c_str(), ime_data->cursor_pos));
++        }
++        ef->pos = ef->ime_preedit_start + std::min(cursor_len, preedit_len);
++      }
++    }
++  }
++  else {
++    editfont_ime_preedit_remove(ef);
++  }
++
++  text_update_edited(C, obedit, FO_EDIT);
++  return WM_UI_HANDLER_BREAK;
++}
++
++static void editfont_ime_handler_remove(bContext * /*C*/, void * /*userdata*/) {}
++
++/**
++ * The text cursor's bounds in window coordinates,
++ * as seen in the 3D viewport under the mouse (or the first one in the window).
++ */
++static bool editfont_ime_cursor_rect(const wmWindow *win,
++                                     const Object *obedit,
++                                     const EditFont *ef,
++                                     rcti *r_rect)
++{
++  const bScreen *screen = WM_window_get_active_screen(win);
++  if (screen == nullptr) {
++    return false;
++  }
++  const ScrArea *area = BKE_screen_find_area_xy(
++      screen, SPACE_VIEW3D, win->runtime->eventstate->xy);
++  if (area == nullptr) {
++    for (const ScrArea &area_iter : screen->areabase) {
++      if (area_iter.spacetype == SPACE_VIEW3D) {
++        area = &area_iter;
++        break;
++      }
++    }
++  }
++  if (area == nullptr) {
++    return false;
++  }
++  const ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
++  if (region == nullptr || region->regiondata == nullptr) {
++    return false;
++  }
++
++  BLI_rcti_init_minmax(r_rect);
++  for (int i = 0; i < 4; i++) {
++    float co[3] = {ef->textcurs[i][0], ef->textcurs[i][1], 0.0f};
++    mul_m4_v3(obedit->object_to_world().ptr(), co);
++    float co_region[2];
++    if (ED_view3d_project_float_global(region, co, co_region, V3D_PROJ_TEST_NOP) !=
++        V3D_PROJ_RET_OK)
++    {
++      return false;
++    }
++    const int co_window[2] = {region->winrct.xmin + int(co_region[0]),
++                              region->winrct.ymin + int(co_region[1])};
++    BLI_rcti_do_minmax_v(r_rect, co_window);
++  }
++  return true;
++}
++
++#endif /* WITH_INPUT_IME */
++
++void ED_curve_editfont_ime_sync(bContext *C, wmWindow *win)
++{
++#ifdef WITH_INPUT_IME
++  wmWindowManager *wm = CTX_wm_manager(C);
++  Scene *scene = WM_window_get_active_scene(win);
++  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
++  Object *obedit = nullptr;
++  if (scene && view_layer) {
++    BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, view_layer);
++    obedit = BKE_view_layer_edit_object_get(view_layer);
++  }
++  EditFont *ef = (obedit && obedit->type == OB_FONT) ?
++                     id_cast<Curve *>(obedit->data)->editfont :
++                     nullptr;
++  const bool wants_ime = (wm->runtime->winactive == win) && (ef != nullptr);
++
++  if (!wants_ime) {
++    if (win->runtime->ime_is_text_edit_mode) {
++      if (ef) {
++        editfont_ime_preedit_remove(ef);
++      }
++      wm_window_IME_end(win);
++    }
++    WM_event_remove_ui_handler(
++        &win->runtime->modalhandlers, editfont_ime_handler, editfont_ime_handler_remove, nullptr, false);
++    return;
++  }
++
++  if (win->runtime->ime_is_enabled && !win->runtime->ime_is_text_edit_mode) {
++    /* A text button is being edited and owns IME input. */
++    return;
++  }
++
++  rcti rect;
++  if (!editfont_ime_cursor_rect(win, obedit, ef, &rect)) {
++    BLI_rcti_init(&rect, 0, 0, 0, 0);
++  }
++  const bool was_text_edit_mode = win->runtime->ime_is_text_edit_mode;
++  /* Also repositions the IME candidate window when already enabled. */
++  wm_window_IME_begin(
++      win, rect.xmin, rect.ymax, BLI_rcti_size_x(&rect), BLI_rcti_size_y(&rect), false);
++  if (!win->runtime->ime_is_enabled) {
++    return;
++  }
++  win->runtime->ime_is_text_edit_mode = true;
++  if (!was_text_edit_mode) {
++    /* A handler may remain from before a text button took IME input over. */
++    WM_event_remove_ui_handler(
++        &win->runtime->modalhandlers, editfont_ime_handler, editfont_ime_handler_remove, nullptr, false);
++    WM_event_add_ui_handler(C,
++                            &win->runtime->modalhandlers,
++                            editfont_ime_handler,
++                            editfont_ime_handler_remove,
++                            nullptr,
++                            eWM_EventHandlerFlag(0));
++  }
++#else
++  UNUSED_VARS(C, win);
++#endif
++}
++
++/** \} */
++
+ /* -------------------------------------------------------------------- */
+ /** \name Editmode Enter/Exit
+  * \{ */
+@@ -2292,6 +2519,9 @@ void ED_curve_editfont_load(Object *obedit)
+   Curve *cu = id_cast<Curve *>(obedit->data);
+   EditFont *ef = cu->editfont;
+ 
++  /* Text still being composed by an input method was never typed. */
++  editfont_ime_preedit_remove(ef);
++
+   /* Free the old curve string */
+   if (cu->str) {
+     MEM_delete(cu->str);
+diff --git a/source/blender/editors/include/ED_curve.hh b/source/blender/editors/include/ED_curve.hh
+index d13a5aa..9dd3485 100644
+--- a/source/blender/editors/include/ED_curve.hh
++++ b/source/blender/editors/include/ED_curve.hh
+@@ -31,6 +31,7 @@ struct View3D;
+ struct bContext;
+ struct wmKeyConfig;
+ struct wmOperator;
++struct wmWindow;
+ 
+ /* `curve_ops.cc` */
+ 
+@@ -97,6 +98,13 @@ void ED_curve_editfont_load(Object *obedit);
+ void ED_curve_editfont_make(Object *obedit);
+ void ED_curve_editfont_free(Object *obedit);
+ 
++/**
++ * Keep IME input enabled for `win` while a text object is in edit-mode there,
++ * with the IME candidate window placed at the text cursor.
++ * Text buttons that enable IME themselves take precedence.
++ */
++void ED_curve_editfont_ime_sync(bContext *C, wmWindow *win);
++
+ void ED_text_to_object(bContext *C, const Text *text, bool split_lines);
+ 
+ void ED_curve_beztcpy(EditNurb *editnurb, BezTriple *dst, BezTriple *src, int count);
+diff --git a/source/blender/windowmanager/intern/wm_event_system.cc b/source/blender/windowmanager/intern/wm_event_system.cc
+index cb76911..3c5e330 100644
+--- a/source/blender/windowmanager/intern/wm_event_system.cc
++++ b/source/blender/windowmanager/intern/wm_event_system.cc
+@@ -55,6 +55,7 @@
+ #include "BLT_translation.hh"
+ 
+ #include "ED_asset.hh"
++#include "ED_curve.hh"
+ #include "ED_fileselect.hh"
+ #include "ED_geometry.hh"
+ #include "ED_info.hh"
+@@ -4485,6 +4486,15 @@ void wm_event_do_handlers(bContext *C)
+       win.addmousemove = 0;
+     }
+ 
++#ifdef WITH_INPUT_IME
++    if (screen && !wm->runtime->break_events_handling) {
++      CTX_wm_window_set(C, &win);
++      CTX_wm_area_set(C, nullptr);
++      CTX_wm_region_set(C, nullptr);
++      ED_curve_editfont_ime_sync(C, &win);
++    }
++#endif
++
+     CTX_wm_window_set(C, nullptr);
+   }
+ 
+diff --git a/source/blender/windowmanager/intern/wm_window.cc b/source/blender/windowmanager/intern/wm_window.cc
+index edd4f6c..3353dcf 100644
+--- a/source/blender/windowmanager/intern/wm_window.cc
++++ b/source/blender/windowmanager/intern/wm_window.cc
+@@ -3448,6 +3448,9 @@ void wm_window_IME_begin(wmWindow *win, int x, int y, int w, int h, bool complet
+   x /= fac;
+   y /= fac;
+   ghost_window->beginIME(x, win->sizey - y, w, h, complete);
++
++  win->runtime->ime_is_enabled = true;
++  win->runtime->ime_is_text_edit_mode = false;
+ }
+ 
+ void wm_window_IME_end(wmWindow *win)
+@@ -3470,6 +3473,8 @@ void wm_window_IME_end(wmWindow *win)
+   MEM_delete(win->runtime->ime_data);
+   win->runtime->ime_data = nullptr;
+   win->runtime->ime_data_is_composing = false;
++  win->runtime->ime_is_enabled = false;
++  win->runtime->ime_is_text_edit_mode = false;
+ }
+ #endif /* WITH_INPUT_IME */
+ 
