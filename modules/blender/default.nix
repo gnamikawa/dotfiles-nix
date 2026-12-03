@@ -6,7 +6,11 @@
   ...
 }:
 let
-  blender = bleedingEdge.blender;
+  blender = bleedingEdge.blender.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ./input-method-events-carry-their-own-data.patch
+    ];
+  });
 
   tategaki-text = pkgs.stdenvNoCC.mkDerivation {
     pname = "blender-addon-tategaki-text";

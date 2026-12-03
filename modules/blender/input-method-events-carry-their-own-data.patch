@@ -1,0 +1,76 @@
+diff --git a/source/blender/editors/interface/interface_handlers.cc b/source/blender/editors/interface/interface_handlers.cc
+index cc549e7..d0a74ff 100644
+--- a/source/blender/editors/interface/interface_handlers.cc
++++ b/source/blender/editors/interface/interface_handlers.cc
+@@ -4487,15 +4487,19 @@ static int do_but_textedit(
+   }
+   else if (event->type == WM_IME_COMPOSITE_EVENT) {
+     changed = true;
+-    if (ime_data->result.size()) {
++    const wmIMEData *event_ime_data = (event->custom == EVT_DATA_IME) ?
++                                          static_cast<const wmIMEData *>(event->customdata) :
++                                          ime_data;
++    if (event_ime_data && event_ime_data->result.size()) {
+       if (ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) &&
+-          STREQ(ime_data->result.c_str(), "\xE3\x80\x82"))
++          STREQ(event_ime_data->result.c_str(), "\xE3\x80\x82"))
+       {
+         /* Convert Ideographic Full Stop (U+3002) to decimal point when entering numbers. */
+         textedit_insert_ascii(but, data, '.');
+       }
+       else {
+-        textedit_insert_buf(but, text_edit, ime_data->result.c_str(), ime_data->result.size());
++        textedit_insert_buf(
++            but, text_edit, event_ime_data->result.c_str(), event_ime_data->result.size());
+       }
+     }
+   }
+diff --git a/source/blender/windowmanager/intern/wm_event_system.cc b/source/blender/windowmanager/intern/wm_event_system.cc
+index 9f6a0be..cb76911 100644
+--- a/source/blender/windowmanager/intern/wm_event_system.cc
++++ b/source/blender/windowmanager/intern/wm_event_system.cc
+@@ -238,6 +238,9 @@ static void wm_event_custom_free(wmEvent *event)
+     ListBaseT<wmDrag> *lb = static_cast<ListBaseT<wmDrag> *>(event->customdata);
+     WM_drag_free_list(lb);
+   }
++  else if (event->custom == EVT_DATA_IME) {
++    MEM_delete(static_cast<wmIMEData *>(event->customdata));
++  }
+   else {
+     MEM_delete_void(event->customdata);
+   }
+@@ -6537,6 +6540,9 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
+ 
+       win->runtime->ime_data_is_composing = true;
+       event.type = WM_IME_COMPOSITE_START;
++      event.custom = EVT_DATA_IME;
++      event.customdata = MEM_new<wmIMEData>(__func__, *ghost_event_data);
++      event.customdata_free = true;
+       wm_event_add_intern(win, &event);
+       break;
+     }
+@@ -6549,6 +6555,11 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
+       const wmIMEData *ghost_event_data = static_cast<const wmIMEData *>(customdata);
+       win->runtime->ime_data = MEM_new<wmIMEData>(__func__, *ghost_event_data);
+ 
++      /* The window's copy is overwritten by every later IME event, possibly before this event is
++       * handled, so the event carries the data it was created with. */
++      event.custom = EVT_DATA_IME;
++      event.customdata = MEM_new<wmIMEData>(__func__, *ghost_event_data);
++      event.customdata_free = true;
+       wm_event_add_intern(win, &event);
+       break;
+     }
+diff --git a/source/blender/windowmanager/wm_event_types.hh b/source/blender/windowmanager/wm_event_types.hh
+index 9c79b85..f42b568 100644
+--- a/source/blender/windowmanager/wm_event_types.hh
++++ b/source/blender/windowmanager/wm_event_types.hh
+@@ -23,6 +23,8 @@ enum {
+   EVT_DATA_DRAGDROP = 3,
+   EVT_DATA_NDOF_MOTION = 4,
+   EVT_DATA_XR = 5,
++  /** #wmIMEData, owned by the event so that queued IME events never share one copy. */
++  EVT_DATA_IME = 6,
+ };
+ 
+ /**
