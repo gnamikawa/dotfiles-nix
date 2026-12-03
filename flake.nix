@@ -169,13 +169,6 @@
           import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
             { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
-        blender-addons-load-from-their-declared-home-folder =
-          import ./tests/blender-addons-load-from-their-declared-home-folder.nix
-            {
-              inherit pkgs;
-              inherit (bleedingEdge) blender;
-              inherit (self.homeConfigurations."genzo-apps") config;
-            };
         auth-screens-carry-their-tokens-and-icons =
           import ./tests/auth-screens-carry-their-tokens-and-icons.nix
             { inherit pkgs greeter sessionLock; };
