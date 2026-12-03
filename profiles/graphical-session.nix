@@ -2,7 +2,7 @@
 {
   imports = [
     ./apps.nix
-    ../modules/hyprland.nix
+    ../modules/hyprland
     ../modules/hypridle.nix
     ../modules/ags.nix
     ../modules/ags-session-lock.nix

@@ -1,0 +1,58 @@
+diff --git a/src/managers/input/TextInput.cpp b/src/managers/input/TextInput.cpp
+index be9a5d2..188cf9b 100644
+--- a/src/managers/input/TextInput.cpp
++++ b/src/managers/input/TextInput.cpp
+@@ -260,8 +260,13 @@ void CTextInput::updateIMEState(SP<CInputMethodV2> ime) {
+     if (isV3()) {
+         const auto INPUT = m_v3Input.lock();
+ 
+-        if (ime->m_current.preeditString.committed)
++        if (ime->m_current.preeditString.committed) {
+             INPUT->preeditString(ime->m_current.preeditString.string, ime->m_current.preeditString.begin, ime->m_current.preeditString.end);
++            m_v3PreeditShown = !ime->m_current.preeditString.string.empty();
++        } else if (m_v3PreeditShown) {
++            INPUT->clearPreeditString();
++            m_v3PreeditShown = false;
++        }
+ 
+         if (ime->m_current.committedString.committed)
+             INPUT->commitString(ime->m_current.committedString.string);
+diff --git a/src/managers/input/TextInput.hpp b/src/managers/input/TextInput.hpp
+index 798f31e..7ea7433 100644
+--- a/src/managers/input/TextInput.hpp
++++ b/src/managers/input/TextInput.hpp
+@@ -45,6 +45,7 @@ class CTextInput {
+     int                    m_enterLocks = 0;
+     WP<CTextInputV3>       m_v3Input;
+     WP<CTextInputV1>       m_v1Input;
++    bool                   m_v3PreeditShown = false;
+ 
+     struct {
+         CHyprSignalListener enable;
+diff --git a/src/protocols/TextInputV3.cpp b/src/protocols/TextInputV3.cpp
+index 595467c..98cb151 100644
+--- a/src/protocols/TextInputV3.cpp
++++ b/src/protocols/TextInputV3.cpp
+@@ -85,6 +85,10 @@ void CTextInputV3::preeditString(const std::string& text, int32_t cursorBegin, i
+     m_resource->sendPreeditString(text.c_str(), cursorBegin, cursorEnd);
+ }
+ 
++void CTextInputV3::clearPreeditString() {
++    m_resource->sendPreeditString(nullptr, 0, 0);
++}
++
+ void CTextInputV3::commitString(const std::string& text) {
+     m_resource->sendCommitString(text.c_str());
+ }
+diff --git a/src/protocols/TextInputV3.hpp b/src/protocols/TextInputV3.hpp
+index 420adf5..c4666c3 100644
+--- a/src/protocols/TextInputV3.hpp
++++ b/src/protocols/TextInputV3.hpp
+@@ -18,6 +18,7 @@ class CTextInputV3 {
+     void       enter(SP<CWLSurfaceResource> surf);
+     void       leave(SP<CWLSurfaceResource> surf);
+     void       preeditString(const std::string& text, int32_t cursorBegin, int32_t cursorEnd);
++    void       clearPreeditString();
+     void       commitString(const std::string& text);
+     void       deleteSurroundingText(uint32_t beforeLength, uint32_t afterLength);
+     void       sendDone();

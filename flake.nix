@@ -45,7 +45,10 @@
     let
       system = "x86_64-linux";
 
-      overlays = [ nur.overlays.default ];
+      overlays = [
+        nur.overlays.default
+        (import ./modules/hyprland/overlay.nix)
+      ];
 
       pkgs = import nixpkgs {
         inherit system overlays;
