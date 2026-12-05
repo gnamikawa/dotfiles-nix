@@ -185,6 +185,14 @@
           inherit pkgs;
           inherit (self.homeConfigurations."genzo-graphical-session") config;
         };
+        blender-cuda-device-discovery = import ./tests/blender-cuda-device-discovery.nix {
+          inherit pkgs;
+          blender =
+            pkgs.lib.findFirst
+              (package: pkgs.lib.hasInfix "blender-with-cuda-library" (pkgs.lib.getName package))
+              (throw "Blender's CUDA library launcher is missing from the graphical home configuration")
+              self.homeConfigurations."genzo-apps".config.home.packages;
+        };
         shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
           inherit pkgs geistdesign;
