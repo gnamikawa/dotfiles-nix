@@ -19,6 +19,7 @@ let
     postBuild = ''
       wrapProgram $out/bin/blender --run '
         export LD_LIBRARY_PATH="/run/opengl-driver/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export VK_DRIVER_FILES="/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json"
         export NVCC_PREPEND_FLAGS="-I${cudaRuntime}/include''${NVCC_PREPEND_FLAGS:+ $NVCC_PREPEND_FLAGS}"
       '
     '';
