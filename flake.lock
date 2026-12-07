@@ -200,7 +200,8 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-bleeding-edge": "nixpkgs-bleeding-edge",
         "nur": "nur",
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix",
+        "vmv": "vmv"
       }
     },
     "systems": {
@@ -236,6 +237,22 @@
         "owner": "numtide",
         "repo": "treefmt-nix",
         "type": "github"
+      }
+    },
+    "vmv": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796662342,
+        "narHash": "sha256-zt/V1i2Zo7J7Hph2FozlY0Z3onMh5U3e1X5G/j4t25c=",
+        "ref": "refs/heads/master",
+        "rev": "e22b13e1ffd7bd587d4fac821893d0c9c801fadf",
+        "revCount": 30,
+        "type": "git",
+        "url": "ssh://git@github.com/gnamikawa/vmv"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/gnamikawa/vmv"
       }
     }
   },

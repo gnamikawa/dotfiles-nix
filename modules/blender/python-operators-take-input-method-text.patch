@@ -1,0 +1,218 @@
+diff --git a/source/blender/makesrna/intern/CMakeLists.txt b/source/blender/makesrna/intern/CMakeLists.txt
+index da7857d..fb69016 100644
+--- a/source/blender/makesrna/intern/CMakeLists.txt
++++ b/source/blender/makesrna/intern/CMakeLists.txt
+@@ -377,6 +377,10 @@ if(WITH_INPUT_NDOF)
+   add_definitions(-DWITH_INPUT_NDOF)
+ endif()
+ 
++if(WITH_INPUT_IME)
++  add_definitions(-DWITH_INPUT_IME)
++endif()
++
+ if(WITH_XR_OPENXR)
+   add_definitions(-DWITH_XR_OPENXR)
+ endif()
+diff --git a/source/blender/makesrna/intern/rna_wm.cc b/source/blender/makesrna/intern/rna_wm.cc
+index c25cd31..3170dd2 100644
+--- a/source/blender/makesrna/intern/rna_wm.cc
++++ b/source/blender/makesrna/intern/rna_wm.cc
+@@ -389,6 +389,13 @@ const EnumPropertyItem rna_enum_event_type_items[] = {
+      BLI_STR_UTF8_BLACK_RIGHT_POINTING_DOUBLE_TRIANGLE_WITH_VERTICAL_BAR},
+     RNA_ENUM_ITEM_SEPR,
+     {KM_TEXTINPUT, "TEXTINPUT", 0, "Text Input", "TxtIn"},
++    {WM_IME_COMPOSITE_START,
++     "IME_COMPOSITE_START",
++     0,
++     "Input Method Composition Start",
++     "ImeStart"},
++    {WM_IME_COMPOSITE_EVENT, "IME_COMPOSITE", 0, "Input Method Composition", "Ime"},
++    {WM_IME_COMPOSITE_END, "IME_COMPOSITE_END", 0, "Input Method Composition End", "ImeEnd"},
+     RNA_ENUM_ITEM_SEPR,
+     {WINDEACTIVATE, "WINDOW_DEACTIVATE", 0, "Window Deactivate", ""},
+     {TIMER, "TIMER", 0, "Timer", "Tmr"},
+@@ -762,6 +769,82 @@ static int rna_Event_ascii_length(PointerRNA *ptr)
+   return WM_event_utf8_to_ascii(event) ? 1 : 0;
+ }
+ 
++#  ifdef WITH_INPUT_IME
++static const wmIMEData *rna_Event_ime_data(PointerRNA *ptr)
++{
++  const wmEvent *event = static_cast<wmEvent *>(ptr->data);
++  if (event->custom != EVT_DATA_IME) {
++    return nullptr;
++  }
++  return static_cast<const wmIMEData *>(event->customdata);
++}
++#  endif
++
++static void rna_Event_ime_composite_get(PointerRNA *ptr, char *value)
++{
++  value[0] = '\0';
++#  ifdef WITH_INPUT_IME
++  if (const wmIMEData *ime_data = rna_Event_ime_data(ptr)) {
++    memcpy(value, ime_data->composite.c_str(), ime_data->composite.size() + 1);
++  }
++#  else
++  UNUSED_VARS(ptr);
++#  endif
++}
++
++static int rna_Event_ime_composite_length(PointerRNA *ptr)
++{
++#  ifdef WITH_INPUT_IME
++  if (const wmIMEData *ime_data = rna_Event_ime_data(ptr)) {
++    return int(ime_data->composite.size());
++  }
++#  else
++  UNUSED_VARS(ptr);
++#  endif
++  return 0;
++}
++
++static void rna_Event_ime_result_get(PointerRNA *ptr, char *value)
++{
++  value[0] = '\0';
++#  ifdef WITH_INPUT_IME
++  if (const wmIMEData *ime_data = rna_Event_ime_data(ptr)) {
++    memcpy(value, ime_data->result.c_str(), ime_data->result.size() + 1);
++  }
++#  else
++  UNUSED_VARS(ptr);
++#  endif
++}
++
++static int rna_Event_ime_result_length(PointerRNA *ptr)
++{
++#  ifdef WITH_INPUT_IME
++  if (const wmIMEData *ime_data = rna_Event_ime_data(ptr)) {
++    return int(ime_data->result.size());
++  }
++#  else
++  UNUSED_VARS(ptr);
++#  endif
++  return 0;
++}
++
++static int rna_Event_ime_cursor_get(PointerRNA *ptr)
++{
++#  ifdef WITH_INPUT_IME
++  if (const wmIMEData *ime_data = rna_Event_ime_data(ptr)) {
++    const std::string &composite = ime_data->composite;
++    const int cursor_pos = (ime_data->cursor_pos >= 0 &&
++                            ime_data->cursor_pos <= int(composite.size())) ?
++                               ime_data->cursor_pos :
++                               int(composite.size());
++    return int(BLI_strnlen_utf8(composite.c_str(), size_t(cursor_pos)));
++  }
++#  else
++  UNUSED_VARS(ptr);
++#  endif
++  return 0;
++}
++
+ static void rna_Event_unicode_get(PointerRNA *ptr, char *value)
+ {
+   const wmEvent *event = static_cast<wmEvent *>(ptr->data);
+@@ -2504,6 +2587,32 @@ static void rna_def_event(BlenderRNA *brna)
+       prop, "rna_Event_unicode_get", "rna_Event_unicode_length", nullptr);
+   RNA_def_property_ui_text(prop, "Unicode", "Single unicode character for this event");
+ 
++  prop = RNA_def_property(srna, "ime_composite", PROP_STRING, PROP_NONE);
++  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
++  RNA_def_property_string_funcs(
++      prop, "rna_Event_ime_composite_get", "rna_Event_ime_composite_length", nullptr);
++  RNA_def_property_ui_text(
++      prop,
++      "Input Method Composition",
++      "Text the input method is still composing, for 'IME_COMPOSITE' events");
++
++  prop = RNA_def_property(srna, "ime_result", PROP_STRING, PROP_NONE);
++  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
++  RNA_def_property_string_funcs(
++      prop, "rna_Event_ime_result_get", "rna_Event_ime_result_length", nullptr);
++  RNA_def_property_ui_text(
++      prop,
++      "Input Method Result",
++      "Text the input method has committed, for 'IME_COMPOSITE' events");
++
++  prop = RNA_def_property(srna, "ime_cursor", PROP_INT, PROP_NONE);
++  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
++  RNA_def_property_int_funcs(prop, "rna_Event_ime_cursor_get", nullptr, nullptr);
++  RNA_def_property_ui_text(
++      prop,
++      "Input Method Cursor",
++      "Cursor position within the composition, in characters, for 'IME_COMPOSITE' events");
++
+   /* enums */
+   prop = RNA_def_property(srna, "value", PROP_ENUM, PROP_NONE);
+   RNA_def_property_enum_sdna(prop, nullptr, "val");
+diff --git a/source/blender/makesrna/intern/rna_wm_api.cc b/source/blender/makesrna/intern/rna_wm_api.cc
+index cb96716..51d2a4c 100644
+--- a/source/blender/makesrna/intern/rna_wm_api.cc
++++ b/source/blender/makesrna/intern/rna_wm_api.cc
+@@ -84,11 +84,14 @@ const EnumPropertyItem rna_enum_window_cursor_items[] = {
+ #  include "BKE_main.hh"
+ #  include "BKE_report.hh"
+ #  include "BKE_undo_system.hh"
++#  include "BKE_wm_runtime.hh"
+ 
+ #  include "UI_interface_c.hh"
+ 
+ #  include "WM_types.hh"
+ 
++#  include "wm_window.hh"
++
+ namespace blender {
+ 
+ /* Needed since RNA doesn't use `const` in function signatures. */
+@@ -799,6 +802,26 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
+   return WM_event_add_simulate(win, &e);
+ }
+ 
++static void rna_Window_ime_begin(wmWindow *win, int x, int y, int width, int height)
++{
++#  ifdef WITH_INPUT_IME
++  wm_window_IME_begin(win, x, y, width, height, true);
++#  else
++  UNUSED_VARS(win, x, y, width, height);
++#  endif
++}
++
++static void rna_Window_ime_end(wmWindow *win)
++{
++#  ifdef WITH_INPUT_IME
++  if (win->runtime->ime_is_enabled) {
++    wm_window_IME_end(win);
++  }
++#  else
++  UNUSED_VARS(win);
++#  endif
++}
++
+ static Scene *rna_Window_find_playing_scene(wmWindow *win, const bool scrub)
+ {
+   return ED_screen_find_playing_scene(WM_window_get_active_screen(win), scrub);
+@@ -982,6 +1005,22 @@ void RNA_api_window(StructRNA *srna)
+   parm = RNA_def_pointer(func, "event", "Event", "Item", "Added key map item");
+   RNA_def_function_return(func, parm);
+ 
++  func = RNA_def_function(srna, "ime_begin", "rna_Window_ime_begin");
++  parm = RNA_def_int(func, "x", 0, INT_MIN, INT_MAX, "", "", INT_MIN, INT_MAX);
++  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
++  parm = RNA_def_int(func, "y", 0, INT_MIN, INT_MAX, "", "", INT_MIN, INT_MAX);
++  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
++  RNA_def_int(func, "width", 0, 0, INT_MAX, "", "", 0, INT_MAX);
++  RNA_def_int(func, "height", 0, 0, INT_MAX, "", "", 0, INT_MAX);
++  RNA_def_function_ui_description(
++      func,
++      "Turn the input method on for this window, with its candidate window at the given "
++      "window coordinates; call again to move it. Its text arrives as 'IME_COMPOSITE' events");
++
++  func = RNA_def_function(srna, "ime_end", "rna_Window_ime_end");
++  RNA_def_function_ui_description(
++      func, "Turn the input method off again after ``ime_begin``");
++
+   func = RNA_def_function(srna, "find_playing_scene", "rna_Window_find_playing_scene");
+   RNA_def_boolean(
+       func, "scrub", false, "Scrubbing", "Check if time in the scene is being scrubbed");

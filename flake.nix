@@ -27,6 +27,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-flatpak.url = "github:gmodena/nix-flatpak?ref=refs/tags/v0.8.0";
+    vmv = {
+      url = "git+ssh://git@github.com/gnamikawa/vmv";
+      flake = false;
+    };
   };
 
   outputs =
@@ -40,6 +44,7 @@
       ags,
       treefmt-nix,
       nix-flatpak,
+      vmv,
       ...
     }:
     let
@@ -91,6 +96,7 @@
           nixgl
           nix-flatpak
           bleedingEdge
+          vmv
           ;
         inherit (agsPackages) agsFull;
       };
@@ -195,6 +201,9 @@
             { inherit pkgs blender; };
         blender-never-offers-mesas-cpu-vulkan-driver =
           import ./tests/blender-never-offers-mesas-cpu-vulkan-driver.nix
+            { inherit pkgs blender; };
+        blender-starts-with-vmv-ready-to-set-vertical-text =
+          import ./tests/blender-starts-with-vmv-ready-to-set-vertical-text.nix
             { inherit pkgs blender; };
         shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
