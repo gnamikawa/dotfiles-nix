@@ -12,19 +12,18 @@ let
       ./text-edit-mode-accepts-input-method-text.patch
     ];
   });
-  blenderWithCudaLibrary = pkgs.symlinkJoin {
-    name = "blender-with-cuda-library";
+  blenderWithGpuDrivers = pkgs.symlinkJoin {
+    name = "blender-with-gpu-drivers";
     paths = [ blender ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
-      wrapProgram $out/bin/blender --run '
-        export LD_LIBRARY_PATH="/run/opengl-driver/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-        export VK_DRIVER_FILES="/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json"
-        export NVCC_PREPEND_FLAGS="-I${cudaRuntime}/include''${NVCC_PREPEND_FLAGS:+ $NVCC_PREPEND_FLAGS}"
-      '
+      wrapProgram $out/bin/blender \
+        --prefix LD_LIBRARY_PATH : /run/opengl-driver/lib \
+        --set VK_LOADER_DRIVERS_DISABLE '*lvp*' \
+        --prefix NVCC_PREPEND_FLAGS ' ' -I${cudaRuntime}/include
     '';
   };
 in
 {
-  home.packages = [ (config.lib.nixGL.wrap blenderWithCudaLibrary) ];
+  home.packages = [ (config.lib.nixGL.wrap blenderWithGpuDrivers) ];
 }

@@ -113,6 +113,11 @@
           value = (standalone [ (./hosts + "/${host}") ]).config;
         })
         |> builtins.listToAttrs;
+
+      blender =
+        hostConfigurations."GEN-DPC".home.packages
+        |> builtins.filter (package: nixpkgs.lib.getName package == "blender-with-gpu-drivers")
+        |> builtins.head;
     in
     {
       # Store-built programs for surfaces that run outside the user session: the greetd greeter,
@@ -185,14 +190,12 @@
           inherit pkgs;
           inherit (self.homeConfigurations."genzo-graphical-session") config;
         };
-        blender-cuda-device-discovery = import ./tests/blender-cuda-device-discovery.nix {
-          inherit pkgs;
-          blender =
-            pkgs.lib.findFirst
-              (package: pkgs.lib.hasInfix "blender-with-cuda-library" (pkgs.lib.getName package))
-              (throw "Blender's CUDA library launcher is missing from the graphical home configuration")
-              self.homeConfigurations."genzo-apps".config.home.packages;
-        };
+        blender-looks-for-gpu-drivers-where-nixos-installs-them =
+          import ./tests/blender-looks-for-gpu-drivers-where-nixos-installs-them.nix
+            { inherit pkgs blender; };
+        blender-never-offers-mesas-cpu-vulkan-driver =
+          import ./tests/blender-never-offers-mesas-cpu-vulkan-driver.nix
+            { inherit pkgs blender; };
         shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
           inherit pkgs geistdesign;
