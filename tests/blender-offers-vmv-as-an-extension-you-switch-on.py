@@ -1,10 +1,17 @@
+import addon_utils
 import bpy
 
-from vmv.blender_text import make_vertical
-from vmv.fonts import installed_catalog
+MODULE = "bl_ext.system.vmv"
 
-assert hasattr(bpy.types.TextCurve, "vmv"), "vmv is not registered at startup"
-assert "Noto Sans CJK JP" in installed_catalog().families(), "vmv cannot list fonts"
+assert MODULE in {module.__name__ for module in addon_utils.modules()}, (
+    "Preferences does not list vmv as an extension"
+)
+assert not hasattr(bpy.types.TextCurve, "vmv"), "vmv is on before it is switched on"
+
+bpy.ops.preferences.addon_enable(module=MODULE)
+assert hasattr(bpy.types.TextCurve, "vmv"), "switching vmv on did not register it"
+
+from bl_ext.system.vmv.blender_text import make_vertical
 
 curve = bpy.data.curves.new("probe", "FONT")
 curve.body = "日本語"

@@ -2,7 +2,7 @@
   bleedingEdge,
   config,
   pkgs,
-  vmv,
+  vmvExtension,
   ...
 }:
 let
@@ -14,17 +14,18 @@ let
       ./python-operators-take-input-method-text.patch
     ];
   });
-  blenderWithVmvPackages = blender.withPackages (python-packages: [
-    python-packages.fonttools
-    python-packages.uharfbuzz
-  ]);
-  vmvScripts = pkgs.runCommand "vmv-blender-scripts" { } ''
-    mkdir -p "$out/startup"
-    cp -r ${vmv}/vmv "$out/startup/vmv"
-  '';
+  systemExtensions =
+    pkgs.runCommand "blender-system-extensions"
+      {
+        nativeBuildInputs = [ pkgs.unzip ];
+      }
+      ''
+        mkdir -p "$out/system/vmv"
+        unzip -q ${vmvExtension}/vmv-*.zip -d "$out/system/vmv"
+      '';
   blenderWithGpuDrivers = pkgs.symlinkJoin {
     name = "blender-with-gpu-drivers";
-    paths = [ blenderWithVmvPackages ];
+    paths = [ blender ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram $out/bin/blender \
@@ -32,7 +33,7 @@ let
         --set VK_LOADER_DRIVERS_DISABLE '*lvp*' \
         --prefix NVCC_PREPEND_FLAGS ' ' -I${cudaRuntime}/include \
         --prefix PATH : ${pkgs.fontconfig.bin}/bin \
-        --prefix BLENDER_SYSTEM_SCRIPTS : ${vmvScripts}
+        --set BLENDER_SYSTEM_EXTENSIONS ${systemExtensions}
     '';
   };
 in
