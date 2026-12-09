@@ -13,6 +13,7 @@
     ../modules/nvidia.nix
     ../modules/user-applications.nix
     ../modules/blender
+    ../modules/davinci-resolve.nix
     ../modules/etc.nix
   ];
 }
