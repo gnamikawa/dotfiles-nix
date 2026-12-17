@@ -35,6 +35,8 @@ let
     pkgs.audacity
   ];
 
+  threeDPrinting = with pkgs; [ orca-slicer ];
+
   documentsAndOffice = with pkgs; [
     libreoffice-qt6-fresh
     zathura
@@ -70,6 +72,7 @@ in
     ++ bluetoothAndNetworking
     ++ fileManagement
     ++ creativeAndMedia
+    ++ threeDPrinting
     ++ documentsAndOffice
     ++ browsers
     ++ windowsCompatibility
