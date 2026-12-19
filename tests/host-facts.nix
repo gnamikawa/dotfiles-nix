@@ -13,6 +13,11 @@ let
     bindCalls text |> lib.findFirst (lib.hasInfix ''"${keysym}"'') (throw "no hl.bind for ${keysym}");
 
   desktopMonitors = hyprSlice "GEN-DPC" "monitors";
+  desktopUdiskieRules = hostConfigurations."GEN-DPC".services.udiskie.settings.device_config or [ ];
+  udiskieMountsAtLogin =
+    uuid:
+    desktopUdiskieRules
+    |> lib.any (rule: rule.id_uuid or null == uuid && rule.ignore == false && rule.automount == true);
   laptopBinds = hyprSlice "GEN-LPC" "binds-host";
 
   installsClipStudio =
@@ -54,6 +59,8 @@ let
         hasWinePatch "transparent-layered-windows-stay-unmapped.patch";
       "Wine does not reload host fonts from the registry, because a font loaded that way counts as present after the host drops it, so Clip Studio's short font list would never take effect" =
         hasWinePatch "host-fonts-are-not-reloaded-from-the-registry.patch";
+      "The Program Files SSD and the Steam drive mount at login, because udiskie leaves an internal disk's partitions alone unless a rule names them" =
+        udiskieMountsAtLogin "507E32D47E32B318" && udiskieMountsAtLogin "524C612E40789B22";
       "Clip Studio's settings folders link to the repository, so a setting changed in the app is a change in git" =
         clipStudioLinkTargets
         |> everyAndAtLeastOne (lib.hasInfix "repositories/dotfiles-nix/assets/clip-studio/");
