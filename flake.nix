@@ -57,7 +57,10 @@
 
       pkgs = import nixpkgs {
         inherit system overlays;
-        config.allowUnfree = true;
+        config = {
+          allowUnfree = true;
+          permittedInsecurePackages = [ "fspy-1.0.3" ];
+        };
       };
 
       bleedingEdge = import nixpkgs-bleeding-edge {
@@ -123,6 +126,11 @@
       blender =
         hostConfigurations."GEN-DPC".home.packages
         |> builtins.filter (package: nixpkgs.lib.getName package == "blender-with-gpu-drivers")
+        |> builtins.head;
+
+      fspy =
+        hostConfigurations."GEN-DPC".home.packages
+        |> builtins.filter (package: nixpkgs.lib.getName package == "fspy")
         |> builtins.head;
     in
     {
@@ -205,6 +213,7 @@
         blender-offers-vmv-as-an-extension-you-switch-on =
           import ./tests/blender-offers-vmv-as-an-extension-you-switch-on.nix
             { inherit pkgs blender; };
+        fspy-runs-without-network = import ./tests/fspy-runs-without-network.nix { inherit pkgs fspy; };
         shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
           inherit pkgs geistdesign;

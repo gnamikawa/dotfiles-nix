@@ -28,9 +28,16 @@ let
 
   purerefWithoutNetwork = pkgs.pureref.override { blockNetwork = true; };
 
+  fspyWithoutNetwork = pkgs.fspy.override {
+    appimageTools = pkgs.appimageTools // {
+      wrapType2 = args: pkgs.appimageTools.wrapType2 (args // { unshareNet = true; });
+    };
+  };
+
   creativeAndMedia = [
     pkgs.krita
     purerefWithoutNetwork
+    fspyWithoutNetwork
     pkgs.mpv
     pkgs.audacity
   ];
