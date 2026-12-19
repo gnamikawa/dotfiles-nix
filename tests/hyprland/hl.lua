@@ -35,6 +35,7 @@ function stub.install(fakes)
 		devices = {},
 		env = {},
 		commands = {},
+		handlers = {},
 	}
 
 	local function append(list, entry)
@@ -77,6 +78,10 @@ function stub.install(fakes)
 		end,
 		exec_cmd = function(command)
 			table.insert(recorded.commands, command)
+		end,
+		on = function(event, handler)
+			recorded.handlers[event] = recorded.handlers[event] or {}
+			table.insert(recorded.handlers[event], handler)
 		end,
 		get_monitors = function()
 			return fakes.monitors or {}
@@ -123,6 +128,12 @@ function stub.finalAnimation(recorded, leaf)
 		end
 	end
 	return final
+end
+
+function stub.emit(recorded, event, ...)
+	for _, handler in ipairs(recorded.handlers[event] or {}) do
+		handler(...)
+	end
 end
 
 function stub.commandOf(bind)

@@ -36,9 +36,12 @@ let
     "GEN-DPC" = {
       "Every pinned workspace says default = true, because without it Hyprland hands each monitor the lowest unused workspace at startup" =
         linesWith "hl.workspace_rule" desktopMonitors |> everyAndAtLeastOne (lib.hasInfix "default = true");
-      "The Cintiq's touch device is bound by connector, because Hyprland silently ignores desc: for touch devices" =
-        linesWith "wacom-cintiq-pro-22-finger" desktopMonitors
-        |> everyAndAtLeastOne (line: !(lib.hasInfix "desc:" line));
+      "The Cintiq's touch device follows whichever connector the Cintiq is on, because Hyprland ignores desc: for touch devices and the monitors change slots" =
+        (
+          linesWith "wacom-cintiq-pro-22-finger" desktopMonitors
+          |> everyAndAtLeastOne (lib.hasInfix "output = monitor.name")
+        )
+        && lib.hasInfix ''hl.on("monitor.added", bindCintiqTouchToItsConnector)'' desktopMonitors;
       "Clip Studio Paint is installed on the desktop, because it is the host with the pen tablet" =
         installsClipStudio "GEN-DPC";
       "Wine reports the pen tip as Wintab button 0 from each X event, because the X button bitmap numbers from 1 and queried state lags behind the event" =
