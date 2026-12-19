@@ -24,6 +24,7 @@ let
   fileManagement = with pkgs; [
     pcmanfm
     file-roller
+    baobab
   ];
 
   purerefWithoutNetwork = pkgs.pureref.override { blockNetwork = true; };
