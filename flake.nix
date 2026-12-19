@@ -55,11 +55,13 @@
         (import ./modules/hyprland/overlay.nix)
       ];
 
+      permittedInsecurePackages = [ "fspy-1.0.3" ];
+
       pkgs = import nixpkgs {
         inherit system overlays;
         config = {
           allowUnfree = true;
-          permittedInsecurePackages = [ "fspy-1.0.3" ];
+          inherit permittedInsecurePackages;
         };
       };
 
@@ -149,6 +151,7 @@
         { config, ... }:
         {
           nixpkgs.overlays = overlays;
+          nixpkgs.config.permittedInsecurePackages = permittedInsecurePackages;
           home-manager.users."genzo".imports = [ (./hosts + "/${config.networking.hostName}") ];
           home-manager.extraSpecialArgs = moduleArgs;
         };
