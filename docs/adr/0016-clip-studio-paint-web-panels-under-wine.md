@@ -172,6 +172,12 @@ stand-in program named like Clip Studio in three ways (`SW_SHOW`,
 `SW_SHOWNOACTIVATE` and a Windows tooltip control), and fails if any of them
 takes focus. Without the rule all three did.
 
+Dragging a layer in the Layer palette failed the same way. Clip Studio opens an
+untitled preview window under the cursor; Hyprland focused it, and Clip Studio
+cancelled the drag. With the rule, Hyprland only marks the preview window urgent
+and the drag completes. This was checked by hand on GEN-DPC with a virtual
+pointer; the VM check covers the focus behaviour both cases share.
+
 Clip Studio itself can't run in the check: it needs a license key. Its menus and
 dropdowns are untitled too, so the rule covers them as well.
 
