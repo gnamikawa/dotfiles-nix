@@ -197,6 +197,9 @@
         clip-studio-sees-only-english-and-japanese-fonts =
           import ./tests/clip-studio-sees-only-english-and-japanese-fonts.nix
             { inherit pkgs; };
+        clip-studio-layer-drags-complete = import ./tests/clip-studio-layer-drags-complete.nix {
+          inherit pkgs hostConfigurations;
+        };
         clip-studio-tooltips-never-take-focus = import ./tests/clip-studio-tooltips-never-take-focus.nix {
           inherit pkgs hostConfigurations;
         };

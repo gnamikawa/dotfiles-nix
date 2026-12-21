@@ -175,8 +175,12 @@ takes focus. Without the rule all three did.
 Dragging a layer in the Layer palette failed the same way. Clip Studio opens an
 untitled preview window under the cursor; Hyprland focused it, and Clip Studio
 cancelled the drag. With the rule, Hyprland only marks the preview window urgent
-and the drag completes. This was checked by hand on GEN-DPC with a virtual
-pointer; the VM check covers the focus behaviour both cases share.
+and the drag completes. The check `clip-studio-layer-drags-complete` drags in
+the same VM with a virtual pointer: a stand-in named like Clip Studio opens an
+untitled preview that asks to be activated, as Clip Studio's does, and the check
+fails unless the drop lands on the target. Without the rule the button release
+arrived as soon as Hyprland focused the preview, and the drop landed where the
+drag started.
 
 Clip Studio itself can't run in the check: it needs a license key. Its menus and
 dropdowns are untitled too, so the rule covers them as well.
