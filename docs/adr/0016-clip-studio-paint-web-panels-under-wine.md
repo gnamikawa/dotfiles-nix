@@ -157,6 +157,24 @@ alpha and are not affected.
   and Hyprland can't match on size, opacity or window type, so the rule hid the
   menus with the helpers.
 
+## Tooltips never take focus
+
+Hovering a Clip Studio button showed its tooltip, and the tooltip took focus
+from the window under the cursor. An open popup palette lost focus and closed.
+
+Hyprland gives focus to every XWayland window when it first appears. That
+includes the popups Wine marks override-redirect, the X way of saying "the
+window manager should leave this alone", and Wine asks for no focus for them. A
+rule in `rules.lua` stops untitled `clipstudiopaint.exe` windows from taking
+focus when they appear. The check `clip-studio-tooltips-never-take-focus` runs
+Hyprland with this repository's config in a VM, shows a tooltip from a small
+stand-in program named like Clip Studio in three ways (`SW_SHOW`,
+`SW_SHOWNOACTIVATE` and a Windows tooltip control), and fails if any of them
+takes focus. Without the rule all three did.
+
+Clip Studio itself can't run in the check: it needs a license key. Its menus and
+dropdowns are untitled too, so the rule covers them as well.
+
 ## Clip Studio's own font list
 
 On Windows a system service keeps the list of installed fonts, and DirectWrite

@@ -25,6 +25,7 @@ hl.window_rule({
 })
 
 hl.window_rule({ match = { class = "^clipstudiopaint\\.exe$", title = ".+" }, center = true })
+hl.window_rule({ match = { class = "^clipstudiopaint\\.exe$", title = "^$" }, no_initial_focus = true })
 
 hl.layer_rule({ match = { namespace = "^ags-bar$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^ags-window-menu$" }, animation = "slide" })

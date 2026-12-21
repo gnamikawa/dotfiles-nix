@@ -197,6 +197,9 @@
         clip-studio-sees-only-english-and-japanese-fonts =
           import ./tests/clip-studio-sees-only-english-and-japanese-fonts.nix
             { inherit pkgs; };
+        clip-studio-tooltips-never-take-focus = import ./tests/clip-studio-tooltips-never-take-focus.nix {
+          inherit pkgs hostConfigurations;
+        };
         constants-facts = import ./tests/constants-facts.nix { inherit pkgs constants; };
         host-facts = import ./tests/host-facts.nix { inherit pkgs hostConfigurations; };
         hyprland-config = import ./tests/hyprland-config.nix {
