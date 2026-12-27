@@ -59,7 +59,9 @@ let
     ed
     patch
     vscode
-    bleedingEdge.claude-code
+    (bleedingEdge.claude-code.override {
+      manifest = pkgs.lib.importJSON ./claude-code/manifest.zst.json;
+    })
     codex
   ];
 

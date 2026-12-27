@@ -83,11 +83,12 @@ belongs in CLI tools instead.
 
 A second copy of nixpkgs (the flake input `nixpkgs-bleeding-edge`, handed to
 modules as `bleedingEdge`), locked separately from the main `nixpkgs`. Apps that
-should always be the newest release come from it: currently Firefox, Blender,
-Obsidian and Claude Code. Updating it (`nix flake update nixpkgs-bleeding-edge`)
-moves only those apps and leaves the rest of the system exactly as it was. An
-app moves here by name, one at a time; everything else stays on the main
-`nixpkgs`.
+should always be the newest release come from it: currently Firefox, Blender and
+Obsidian. Updating it (`nix flake update nixpkgs-bleeding-edge`) moves only
+those apps and leaves the rest of the system exactly as it was. Claude Code is
+built with its recipe but pinned to the exact release in
+`modules/claude-code/manifest.zst.json`, so updating does not move it. An app
+moves here by name, one at a time; everything else stays on the main `nixpkgs`.
 
 ### CLI tools
 
