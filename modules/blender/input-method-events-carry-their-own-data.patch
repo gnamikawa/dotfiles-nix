@@ -1,12 +1,12 @@
 diff --git a/source/blender/editors/interface/interface_handlers.cc b/source/blender/editors/interface/interface_handlers.cc
-index cc549e7..d0a74ff 100644
+index 648850e..5f450bc 100644
 --- a/source/blender/editors/interface/interface_handlers.cc
 +++ b/source/blender/editors/interface/interface_handlers.cc
-@@ -4487,15 +4487,19 @@ static int do_but_textedit(
+@@ -4518,15 +4518,19 @@ static int do_but_textedit(
    }
    else if (event->type == WM_IME_COMPOSITE_EVENT) {
      changed = true;
--    if (ime_data->result.size()) {
+-    if (!ime_data->result.empty()) {
 +    const wmIMEData *event_ime_data = (event->custom == EVT_DATA_IME) ?
 +                                          static_cast<const wmIMEData *>(event->customdata) :
 +                                          ime_data;
@@ -26,7 +26,7 @@ index cc549e7..d0a74ff 100644
      }
    }
 diff --git a/source/blender/windowmanager/intern/wm_event_system.cc b/source/blender/windowmanager/intern/wm_event_system.cc
-index 9f6a0be..cb76911 100644
+index 036ffac..c0ad4fb 100644
 --- a/source/blender/windowmanager/intern/wm_event_system.cc
 +++ b/source/blender/windowmanager/intern/wm_event_system.cc
 @@ -238,6 +238,9 @@ static void wm_event_custom_free(wmEvent *event)
@@ -39,7 +39,7 @@ index 9f6a0be..cb76911 100644
    else {
      MEM_delete_void(event->customdata);
    }
-@@ -6537,6 +6540,9 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
+@@ -6568,6 +6571,9 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
  
        win->runtime->ime_data_is_composing = true;
        event.type = WM_IME_COMPOSITE_START;
@@ -49,7 +49,7 @@ index 9f6a0be..cb76911 100644
        wm_event_add_intern(win, &event);
        break;
      }
-@@ -6549,6 +6555,11 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
+@@ -6580,6 +6586,11 @@ void wm_event_add_ghostevent(wmWindowManager *wm,
        const wmIMEData *ghost_event_data = static_cast<const wmIMEData *>(customdata);
        win->runtime->ime_data = MEM_new<wmIMEData>(__func__, *ghost_event_data);
  
@@ -62,7 +62,7 @@ index 9f6a0be..cb76911 100644
        break;
      }
 diff --git a/source/blender/windowmanager/wm_event_types.hh b/source/blender/windowmanager/wm_event_types.hh
-index 9c79b85..f42b568 100644
+index ae1cc38..945d2f9 100644
 --- a/source/blender/windowmanager/wm_event_types.hh
 +++ b/source/blender/windowmanager/wm_event_types.hh
 @@ -23,6 +23,8 @@ enum {

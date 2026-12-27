@@ -1,8 +1,21 @@
+diff --git a/source/blender/blenkernel/BKE_wm_runtime.hh b/source/blender/blenkernel/BKE_wm_runtime.hh
+index 8d8a43f..7ad8bc1 100644
+--- a/source/blender/blenkernel/BKE_wm_runtime.hh
++++ b/source/blender/blenkernel/BKE_wm_runtime.hh
+@@ -146,6 +146,8 @@ enum class wmIMEOwnerType : int8_t {
+   Region,
+   /** A text button being edited (which may be in a popup floating over an unrelated region). */
+   Button,
++  /** A Python modal operator, via `Window.ime_begin`, until it calls `Window.ime_end`. */
++  Operator,
+ };
+ 
+ struct WindowRuntime {
 diff --git a/source/blender/makesrna/intern/CMakeLists.txt b/source/blender/makesrna/intern/CMakeLists.txt
-index da7857d..fb69016 100644
+index f28d3bf..9668e8e 100644
 --- a/source/blender/makesrna/intern/CMakeLists.txt
 +++ b/source/blender/makesrna/intern/CMakeLists.txt
-@@ -377,6 +377,10 @@ if(WITH_INPUT_NDOF)
+@@ -380,6 +380,10 @@ if(WITH_INPUT_NDOF)
    add_definitions(-DWITH_INPUT_NDOF)
  endif()
  
@@ -14,7 +27,7 @@ index da7857d..fb69016 100644
    add_definitions(-DWITH_XR_OPENXR)
  endif()
 diff --git a/source/blender/makesrna/intern/rna_wm.cc b/source/blender/makesrna/intern/rna_wm.cc
-index c25cd31..3170dd2 100644
+index 7ec9c18..81baf21 100644
 --- a/source/blender/makesrna/intern/rna_wm.cc
 +++ b/source/blender/makesrna/intern/rna_wm.cc
 @@ -389,6 +389,13 @@ const EnumPropertyItem rna_enum_event_type_items[] = {
@@ -31,7 +44,7 @@ index c25cd31..3170dd2 100644
      RNA_ENUM_ITEM_SEPR,
      {WINDEACTIVATE, "WINDOW_DEACTIVATE", 0, "Window Deactivate", ""},
      {TIMER, "TIMER", 0, "Timer", "Tmr"},
-@@ -762,6 +769,82 @@ static int rna_Event_ascii_length(PointerRNA *ptr)
+@@ -761,6 +768,82 @@ static int rna_Event_ascii_length(PointerRNA *ptr)
    return WM_event_utf8_to_ascii(event) ? 1 : 0;
  }
  
@@ -114,7 +127,7 @@ index c25cd31..3170dd2 100644
  static void rna_Event_unicode_get(PointerRNA *ptr, char *value)
  {
    const wmEvent *event = static_cast<wmEvent *>(ptr->data);
-@@ -2504,6 +2587,32 @@ static void rna_def_event(BlenderRNA *brna)
+@@ -2509,6 +2592,32 @@ static void rna_def_event(BlenderRNA *brna)
        prop, "rna_Event_unicode_get", "rna_Event_unicode_length", nullptr);
    RNA_def_property_ui_text(prop, "Unicode", "Single unicode character for this event");
  
@@ -148,10 +161,10 @@ index c25cd31..3170dd2 100644
    prop = RNA_def_property(srna, "value", PROP_ENUM, PROP_NONE);
    RNA_def_property_enum_sdna(prop, nullptr, "val");
 diff --git a/source/blender/makesrna/intern/rna_wm_api.cc b/source/blender/makesrna/intern/rna_wm_api.cc
-index cb96716..51d2a4c 100644
+index 4717b9f..84bf09a 100644
 --- a/source/blender/makesrna/intern/rna_wm_api.cc
 +++ b/source/blender/makesrna/intern/rna_wm_api.cc
-@@ -84,11 +84,14 @@ const EnumPropertyItem rna_enum_window_cursor_items[] = {
+@@ -85,6 +85,7 @@ const EnumPropertyItem rna_enum_window_cursor_items[] = {
  #  include "BKE_main.hh"
  #  include "BKE_report.hh"
  #  include "BKE_undo_system.hh"
@@ -159,21 +172,22 @@ index cb96716..51d2a4c 100644
  
  #  include "UI_interface_c.hh"
  
- #  include "WM_types.hh"
- 
-+#  include "wm_window.hh"
-+
- namespace blender {
- 
- /* Needed since RNA doesn't use `const` in function signatures. */
-@@ -799,6 +802,26 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
+@@ -831,6 +832,35 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
    return WM_event_add_simulate(win, &e);
  }
  
 +static void rna_Window_ime_begin(wmWindow *win, int x, int y, int width, int height)
 +{
 +#  ifdef WITH_INPUT_IME
-+  wm_window_IME_begin(win, x, y, width, height, true);
++  if (win->runtime->ime_owner == bke::wmIMEOwnerType::Operator) {
++    /* Moving the candidate window keeps the composition. */
++    WM_window_IME_reposition(win, x, y, width, height);
++  }
++  else {
++    /* Take the session over from any region or button, as #textedit_ime_begin does. */
++    WM_window_IME_end(win);
++    WM_window_IME_begin(win, x, y, width, height, bke::wmIMEOwnerType::Operator);
++  }
 +#  else
 +  UNUSED_VARS(win, x, y, width, height);
 +#  endif
@@ -182,8 +196,9 @@ index cb96716..51d2a4c 100644
 +static void rna_Window_ime_end(wmWindow *win)
 +{
 +#  ifdef WITH_INPUT_IME
-+  if (win->runtime->ime_is_enabled) {
-+    wm_window_IME_end(win);
++  /* Leave a session that a region or text button began alone. */
++  if (win->runtime->ime_owner == bke::wmIMEOwnerType::Operator) {
++    WM_window_IME_end(win);
 +  }
 +#  else
 +  UNUSED_VARS(win);
@@ -193,8 +208,8 @@ index cb96716..51d2a4c 100644
  static Scene *rna_Window_find_playing_scene(wmWindow *win, const bool scrub)
  {
    return ED_screen_find_playing_scene(WM_window_get_active_screen(win), scrub);
-@@ -982,6 +1005,22 @@ void RNA_api_window(StructRNA *srna)
-   parm = RNA_def_pointer(func, "event", "Event", "Item", "Added key map item");
+@@ -1015,6 +1045,22 @@ void RNA_api_window(StructRNA *srna)
+   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, ParameterFlag(0));
    RNA_def_function_return(func, parm);
  
 +  func = RNA_def_function(srna, "ime_begin", "rna_Window_ime_begin");
@@ -216,3 +231,18 @@ index cb96716..51d2a4c 100644
    func = RNA_def_function(srna, "find_playing_scene", "rna_Window_find_playing_scene");
    RNA_def_boolean(
        func, "scrub", false, "Scrubbing", "Check if time in the scene is being scrubbed");
+diff --git a/source/blender/windowmanager/intern/wm_window.cc b/source/blender/windowmanager/intern/wm_window.cc
+index 998c58a..b0b64e1 100644
+--- a/source/blender/windowmanager/intern/wm_window.cc
++++ b/source/blender/windowmanager/intern/wm_window.cc
+@@ -3563,6 +3563,10 @@ bool WM_window_IME_region_refresh(wmWindow *win,
+      * see #textedit_ime_begin. */
+     return false;
+   }
++  if (win->runtime->ime_owner == bke::wmIMEOwnerType::Operator) {
++    /* A Python operator owns the session until it ends it, see `Window.ime_begin`. */
++    return false;
++  }
+ 
+   /* A temporary popup is modal, it takes precedence over the region below it,
+    * otherwise any redraw while the popup is open re-enables the IME, see #ED_region_do_draw.
