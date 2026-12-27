@@ -1,0 +1,30 @@
+diff --git a/intern/ghost/intern/GHOST_ContextVK.cc b/intern/ghost/intern/GHOST_ContextVK.cc
+index d21b520..ca859c0 100644
+--- a/intern/ghost/intern/GHOST_ContextVK.cc
++++ b/intern/ghost/intern/GHOST_ContextVK.cc
+@@ -2048,6 +2048,25 @@ GHOST_TSuccess GHOST_ContextVK::supportsWaylandColorManagement()
+   }
+ 
+   GHOST_DeviceVK &device_vk = vulkan_instance->device.value();
++  switch (device_vk.device_driver_properties.driverID) {
++    case VK_DRIVER_ID_MESA_RADV:
++    case VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA:
++    case VK_DRIVER_ID_MESA_LLVMPIPE:
++    case VK_DRIVER_ID_MESA_TURNIP:
++    case VK_DRIVER_ID_MESA_V3DV:
++    case VK_DRIVER_ID_MESA_PANVK:
++    case VK_DRIVER_ID_MESA_VENUS:
++    case VK_DRIVER_ID_MESA_DOZEN:
++    case VK_DRIVER_ID_MESA_NVK:
++    case VK_DRIVER_ID_IMAGINATION_OPEN_SOURCE_MESA:
++    case VK_DRIVER_ID_MESA_HONEYKRISP:
++      /* Mesa's WSI creates its own #wp_color_management_surface_v1 for the surface of every
++       * swapchain and describes it from the swapchain color-space. A second one from GHOST on the
++       * same #wl_surface is a `surface_exists` protocol error, and the compositor disconnects. */
++      return GHOST_kFailure;
++    default:
++      break;
++  }
+   if (device_vk.device_driver_properties.driverID != VK_DRIVER_ID_NVIDIA_PROPRIETARY) {
+     return GHOST_kSuccess;
+   }

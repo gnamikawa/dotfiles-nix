@@ -11,6 +11,7 @@ let
     patches = (old.patches or [ ]) ++ [
       ./input-method-events-carry-their-own-data.patch
       ./python-operators-take-input-method-text.patch
+      ./mesa-vulkan-leaves-surface-color-to-its-swapchain.patch
     ];
   });
   systemExtensions =
