@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, bleedingEdge, ... }:
 let
   coreGnuUserspace = with pkgs; [
     coreutils
@@ -59,7 +59,7 @@ let
     ed
     patch
     vscode
-    claude-code
+    bleedingEdge.claude-code
     codex
   ];
 
