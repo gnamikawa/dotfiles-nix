@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, bleedingEdge, ... }:
 let
   systemMonitors = with pkgs; [
     htop
@@ -46,7 +46,7 @@ let
   miscellaneous = with pkgs; [
     xclip
     fastfetch
-    yt-dlp
+    bleedingEdge.yt-dlp
   ];
 in
 {
