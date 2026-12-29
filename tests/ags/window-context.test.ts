@@ -110,9 +110,8 @@ describe("the router's keyboard cursor", () => {
 });
 
 describe("matching a window's audio streams", () => {
-  const RUNNING = 4;
-  const IDLE = 3;
-  const ERROR = 0;
+  const NEVER_REPORTED = 0;
+  const ERROR = -1;
   const firefox = {
     class: "firefox",
     pid: 100,
@@ -121,11 +120,11 @@ describe("matching a window's audio streams", () => {
 
   test("narrows to the stream whose media name is in the window title, so the visible tab is routed and not its siblings", async () => {
     const { module } = await loadWindowContext();
-    const youtube = { id: 1, state: RUNNING };
-    const otherTab = { id: 2, state: RUNNING };
+    const youtube = { id: 1, state: NEVER_REPORTED };
+    const otherTab = { id: 2, state: NEVER_REPORTED };
     const info = new Map([
-      [1, { pid: 100, mediaName: "Lo-fi beats - YouTube" }],
-      [2, { pid: 100, mediaName: "TETR.IO" }],
+      [1, { pid: 100, mediaName: "Lo-fi beats - YouTube", playing: true }],
+      [2, { pid: 100, mediaName: "TETR.IO", playing: true }],
     ]);
     expect(
       module.matchStreamsToWindow([youtube, otherTab], info, firefox),
@@ -134,9 +133,9 @@ describe("matching a window's audio streams", () => {
 
   test("includes idle streams, so audio can be routed before you press play", async () => {
     const { module } = await loadWindowContext();
-    const idle = { id: 1, state: IDLE };
+    const idle = { id: 1, state: NEVER_REPORTED };
     const info = new Map([
-      [1, { pid: 100, mediaName: "Lo-fi beats - YouTube" }],
+      [1, { pid: 100, mediaName: "Lo-fi beats - YouTube", playing: false }],
     ]);
     expect(module.matchStreamsToWindow([idle], info, firefox)).toEqual([idle]);
   });
@@ -145,15 +144,17 @@ describe("matching a window's audio streams", () => {
     const { module } = await loadWindowContext();
     const broken = { id: 1, state: ERROR };
     const info = new Map([
-      [1, { pid: 100, mediaName: "Lo-fi beats - YouTube" }],
+      [1, { pid: 100, mediaName: "Lo-fi beats - YouTube", playing: true }],
     ]);
     expect(module.matchStreamsToWindow([broken], info, firefox)).toEqual([]);
   });
 
   test("falls back to a process's only stream when no title matches, as for Discord", async () => {
     const { module } = await loadWindowContext();
-    const discord = { id: 1, state: RUNNING };
-    const info = new Map([[1, { pid: 200, mediaName: "WEBRTC VoiceEngine" }]]);
+    const discord = { id: 1, state: NEVER_REPORTED };
+    const info = new Map([
+      [1, { pid: 200, mediaName: "WEBRTC VoiceEngine", playing: true }],
+    ]);
     expect(
       module.matchStreamsToWindow([discord], info, {
         class: "discord",
@@ -166,14 +167,14 @@ describe("matching a window's audio streams", () => {
   test("routes nothing when several streams share the process and none matches the title, so one tab never steals another's speaker", async () => {
     const { module } = await loadWindowContext();
     const info = new Map([
-      [1, { pid: 100, mediaName: "TETR.IO" }],
-      [2, { pid: 100, mediaName: "Spotify Web" }],
+      [1, { pid: 100, mediaName: "TETR.IO", playing: true }],
+      [2, { pid: 100, mediaName: "Spotify Web", playing: true }],
     ]);
     expect(
       module.matchStreamsToWindow(
         [
-          { id: 1, state: RUNNING },
-          { id: 2, state: RUNNING },
+          { id: 1, state: NEVER_REPORTED },
+          { id: 2, state: NEVER_REPORTED },
         ],
         info,
         { class: "firefox", pid: 100, title: "Inbox - Outlook" },
@@ -183,13 +184,13 @@ describe("matching a window's audio streams", () => {
 
   test("gives a picture-in-picture window every video its browser is playing, because its title never says which one it shows", async () => {
     const { module } = await loadWindowContext();
-    const playing = { id: 1, state: RUNNING };
-    const alsoPlaying = { id: 2, state: RUNNING };
-    const paused = { id: 3, state: IDLE };
+    const playing = { id: 1, state: NEVER_REPORTED };
+    const alsoPlaying = { id: 2, state: NEVER_REPORTED };
+    const paused = { id: 3, state: NEVER_REPORTED };
     const info = new Map([
-      [1, { pid: 100, mediaName: "Stream A - YouTube" }],
-      [2, { pid: 100, mediaName: "Stream B - YouTube" }],
-      [3, { pid: 100, mediaName: "Old video - YouTube" }],
+      [1, { pid: 100, mediaName: "Stream A - YouTube", playing: true }],
+      [2, { pid: 100, mediaName: "Stream B - YouTube", playing: true }],
+      [3, { pid: 100, mediaName: "Old video - YouTube", playing: false }],
     ]);
     expect(
       module.matchStreamsToWindow([playing, alsoPlaying, paused], info, {
@@ -202,11 +203,14 @@ describe("matching a window's audio streams", () => {
 
   test("ignores YouTube's unread count, because the stream keeps the count from when it started", async () => {
     const { module } = await loadWindowContext();
-    const video = { id: 1, state: RUNNING };
-    const other = { id: 2, state: RUNNING };
+    const video = { id: 1, state: NEVER_REPORTED };
+    const other = { id: 2, state: NEVER_REPORTED };
     const info = new Map([
-      [1, { pid: 100, mediaName: "(995) Flat Lighting - YouTube" }],
-      [2, { pid: 100, mediaName: "TETR.IO" }],
+      [
+        1,
+        { pid: 100, mediaName: "(995) Flat Lighting - YouTube", playing: true },
+      ],
+      [2, { pid: 100, mediaName: "TETR.IO", playing: true }],
     ]);
     expect(
       module.matchStreamsToWindow([video, other], info, {
@@ -220,13 +224,21 @@ describe("matching a window's audio streams", () => {
   test("ignores other processes' streams and windows without a process", async () => {
     const { module } = await loadWindowContext();
     const info = new Map([
-      [1, { pid: 300, mediaName: "Lo-fi beats - YouTube" }],
+      [1, { pid: 300, mediaName: "Lo-fi beats - YouTube", playing: true }],
     ]);
     expect(
-      module.matchStreamsToWindow([{ id: 1, state: RUNNING }], info, firefox),
+      module.matchStreamsToWindow(
+        [{ id: 1, state: NEVER_REPORTED }],
+        info,
+        firefox,
+      ),
     ).toEqual([]);
     expect(
-      module.matchStreamsToWindow([{ id: 1, state: RUNNING }], info, null),
+      module.matchStreamsToWindow(
+        [{ id: 1, state: NEVER_REPORTED }],
+        info,
+        null,
+      ),
     ).toEqual([]);
   });
 });
@@ -238,6 +250,7 @@ describe("reading pw-dump", () => {
       {
         id: 41,
         info: {
+          state: "running",
           props: {
             "media.class": "Stream/Output/Audio",
             "application.process.id": 100,
@@ -252,7 +265,9 @@ describe("reading pw-dump", () => {
       },
     ]);
     expect(module.parsePwDumpStreams(dump)).toEqual(
-      new Map([[41, { pid: 100, mediaName: "Lo-fi beats - YouTube" }]]),
+      new Map([
+        [41, { pid: 100, mediaName: "Lo-fi beats - YouTube", playing: true }],
+      ]),
     );
   });
 
@@ -272,7 +287,9 @@ describe("reading pw-dump", () => {
       },
     ]);
     expect(module.parsePwDumpStreams(dump)).toEqual(
-      new Map([[120, { pid: 763855, mediaName: "ALSA Playback" }]]),
+      new Map([
+        [120, { pid: 763855, mediaName: "ALSA Playback", playing: false }],
+      ]),
     );
   });
 

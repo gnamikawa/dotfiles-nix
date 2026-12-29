@@ -1,9 +1,9 @@
 export const NodeState = {
-  ERROR: 0,
-  CREATING: 1,
-  SUSPENDED: 2,
-  IDLE: 3,
-  RUNNING: 4,
+  ERROR: -1,
+  CREATING: 0,
+  SUSPENDED: 1,
+  IDLE: 2,
+  RUNNING: 3,
 };
 
 type Handler = (...args: unknown[]) => void;
@@ -26,7 +26,7 @@ export class FakeNode extends FakeSignals {
     public id: number,
     public volume = 1,
     public mute = false,
-    public state = NodeState.RUNNING,
+    public state = NodeState.CREATING,
   ) {
     super();
   }

@@ -264,7 +264,7 @@ export function computeGlobalPlacement(
   return { connector, marginLeft, marginTop };
 }
 
-export type StreamInfo = { pid: number; mediaName: string };
+export type StreamInfo = { pid: number; mediaName: string; playing: boolean };
 
 type StreamShape = { id: number; state: number };
 
@@ -296,7 +296,7 @@ export function matchStreamsToWindow<S extends StreamShape>(
   if (byTitle.length > 0) return byTitle;
   if (pidStreams.length === 1) return pidStreams;
   if (!focused || titleNamesTheVisibleTab(focused)) return [];
-  return pidStreams.filter((s) => s.state === AstalWp.NodeState.RUNNING);
+  return pidStreams.filter((s) => info.get(s.id)?.playing);
 }
 
 export function focusedMatchingStreams(): AstalWp.Stream[] {
@@ -350,7 +350,10 @@ export function parsePwDumpStreams(
     return undefined;
   }
   if (!Array.isArray(list)) return undefined;
-  type PwObject = { id?: unknown; info?: { props?: Record<string, unknown> } };
+  type PwObject = {
+    id?: unknown;
+    info?: { state?: unknown; props?: Record<string, unknown> };
+  };
   const objects = list as (PwObject | null)[];
   const processIds = new Map(
     objects.map((obj) => [
@@ -370,7 +373,11 @@ export function parsePwDumpStreams(
     if (!Number.isFinite(pid) || pid <= 0) continue;
     const streamId = Number(obj?.id);
     if (!Number.isFinite(streamId)) continue;
-    map.set(streamId, { pid, mediaName: String(props["media.name"] ?? "") });
+    map.set(streamId, {
+      pid,
+      mediaName: String(props["media.name"] ?? ""),
+      playing: obj?.info?.state === "running",
+    });
   }
   return map;
 }
@@ -421,8 +428,12 @@ export const audioStreamIndex = createExternal(
       windowEvents,
       refreshes,
     );
+    const stopRefreshingOnOpen = windowContextOpen.subscribe(() => {
+      if (windowContextOpen.peek()) refreshes.requestImmediate();
+    });
     return () => {
       disposed = true;
+      stopRefreshingOnOpen();
       audio.disconnect(streamAddedId);
       audio.disconnect(streamRemovedId);
       disconnectWindowEvents();
