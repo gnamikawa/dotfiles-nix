@@ -7,7 +7,7 @@ import {
   stepWindowVolume,
   toggleWindowMute,
 } from "./window-context";
-import { acceptPairing, declinePairing } from "./pairing";
+import { acceptPairing, acceptPairingAlways, declinePairing } from "./pairing";
 import { setRunnerOpen } from "./runner";
 import { setSystemMenuOpen, systemMenuOpen } from "./system-menu";
 import { bumpLayoutTick } from "./workspace-viz";
@@ -146,6 +146,10 @@ export function createRequestHandler(clock: () => number) {
       case "pairing-accept":
         acceptPairing();
         res("accept");
+        return;
+      case "pairing-accept-always":
+        acceptPairingAlways();
+        res("accept-always");
         return;
       case "pairing-decline":
         declinePairing();

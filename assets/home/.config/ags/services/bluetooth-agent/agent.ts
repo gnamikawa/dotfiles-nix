@@ -1,6 +1,7 @@
 import {
   declinePairing,
   openPairingCard,
+  pairingRequest,
   type PairingKind,
 } from "../../common/pairing";
 
@@ -17,6 +18,7 @@ export interface Bluez {
 
 export interface DeviceChange {
   Paired?: boolean;
+  Bonded?: boolean;
   Connected?: boolean;
 }
 
@@ -28,6 +30,7 @@ const sixDigits = (passkey: number) => String(passkey).padStart(6, "0");
 
 export function createBluetoothAgent(bluez: Bluez) {
   const trustOncePaired = new Set<string>();
+  const allowedUntilDisconnected = new Set<string>();
   let deviceOnCard: string | null = null;
 
   function show(devicePath: string, kind: PairingKind, code?: string) {
@@ -47,10 +50,11 @@ export function createBluetoothAgent(bluez: Bluez) {
     openPairingCard(
       { kind, device: bluez.nameOf(devicePath), code },
       {
-        accept: (pin) => {
-          log(devicePath, `accepted ${kind}`);
-          if (kind === "allow-connection") bluez.trust(devicePath);
-          else trustOncePaired.add(devicePath);
+        accept: (pin, always) => {
+          log(devicePath, `accepted ${kind}${always ? " always" : ""}`);
+          if (kind !== "allow-connection") trustOncePaired.add(devicePath);
+          else if (always) bluez.trust(devicePath);
+          else allowedUntilDisconnected.add(devicePath);
           invocation.return_value(replyFor(pin));
         },
         decline: () => {
@@ -92,6 +96,10 @@ export function createBluetoothAgent(bluez: Bluez) {
       [devicePath]: [string, string],
       invocation: Invocation,
     ) {
+      if (allowedUntilDisconnected.has(devicePath)) {
+        invocation.return_value(null);
+        return;
+      }
       ask(devicePath, "allow-connection", invocation, nothing);
     },
     RequestPinCodeAsync([devicePath]: [string], invocation: Invocation) {
@@ -114,12 +122,19 @@ export function createBluetoothAgent(bluez: Bluez) {
   };
 
   function deviceChanged(devicePath: string, change: DeviceChange) {
-    if (change.Paired && trustOncePaired.delete(devicePath)) {
+    const pairingSucceeded = change.Bonded || change.Paired;
+    if (pairingSucceeded && trustOncePaired.delete(devicePath)) {
       bluez.trust(devicePath);
     }
-    if (change.Connected === false) trustOncePaired.delete(devicePath);
-    const pairingIsOver = change.Paired || change.Connected === false;
-    if (pairingIsOver && devicePath === deviceOnCard) withdraw();
+    if (change.Connected === false) {
+      trustOncePaired.delete(devicePath);
+      allowedUntilDisconnected.delete(devicePath);
+    }
+    const cardIsAboutPairing =
+      pairingRequest.peek()?.kind !== "allow-connection";
+    const questionIsMoot =
+      change.Connected === false || (pairingSucceeded && cardIsAboutPairing);
+    if (questionIsMoot && devicePath === deviceOnCard) withdraw();
   }
 
   return { methods, deviceChanged, withdraw };

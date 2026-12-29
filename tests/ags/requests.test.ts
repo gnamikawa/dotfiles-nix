@@ -70,6 +70,7 @@ describe("ags requests", () => {
       "system-menu-open",
       "system-menu-close",
       "pairing-accept",
+      "pairing-accept-always",
       "pairing-decline",
       "workspace-layout-changed",
       "volume-up",

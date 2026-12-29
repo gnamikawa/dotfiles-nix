@@ -94,6 +94,7 @@ hl.bind(
 )
 
 hl.bind(mod .. " + Y", hl.dsp.exec_cmd("ags request pairing-accept >/dev/null"))
+hl.bind(mod .. " + SHIFT + Y", hl.dsp.exec_cmd("ags request pairing-accept-always >/dev/null"))
 hl.bind(mod .. " + N", hl.dsp.exec_cmd("ags request pairing-decline >/dev/null"))
 
 local rightAltBelongsToApps = "right-alt-belongs-to-apps"

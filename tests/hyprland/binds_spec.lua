@@ -116,6 +116,7 @@ describe("the pairing card", function()
 
 	it("is answered by desktop binds, because it never takes the keyboard from the window you are typing in", function()
 		assert.matches("pairing%-accept", hl.commandOf(hl.bindFor(recorded, "ALT + Y")))
+		assert.matches("pairing%-accept%-always", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + Y")))
 		assert.matches("pairing%-decline", hl.commandOf(hl.bindFor(recorded, "ALT + N")))
 	end)
 end)

@@ -4,6 +4,7 @@ import Gdk from "gi://Gdk?version=4.0";
 import { lucideIcon } from "../../common/icons";
 import {
   acceptPairing,
+  acceptPairingAlways,
   declinePairing,
   pairingRequest,
   pairingWording,
@@ -127,6 +128,16 @@ export default function PairingCard() {
                   <box visible={false} />
                 )}
               </box>
+              {wording.acceptAlways ? (
+                <Answer
+                  label={wording.acceptAlways}
+                  chord="Alt+Shift+Y"
+                  look="accept"
+                  onAnswer={acceptPairingAlways}
+                />
+              ) : (
+                <box visible={false} />
+              )}
             </box>
           );
         }}

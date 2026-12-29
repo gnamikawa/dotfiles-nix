@@ -100,6 +100,25 @@ describe("trust", () => {
     expect(trusted).toEqual([PHONE]);
   });
 
+  test("comes as soon as the device is bonded, because BlueZ announces Paired only when it already asks to allow the connection", async () => {
+    const { card, agent, trusted } = await load();
+    agent.methods.RequestConfirmationAsync([PHONE, 1], fakeInvocation());
+    card.acceptPairing();
+    agent.deviceChanged(PHONE, { Bonded: true });
+    expect(trusted).toEqual([PHONE]);
+    agent.deviceChanged(PHONE, { Paired: true });
+    expect(trusted).toEqual([PHONE]);
+  });
+
+  test("is still asked for when Paired is announced late, so the announcement never declines a connection for you", async () => {
+    const { card, agent } = await load();
+    const invocation = fakeInvocation();
+    agent.methods.AuthorizeServiceAsync([PHONE, "music"], invocation);
+    agent.deviceChanged(PHONE, { Paired: true });
+    expect(card.pairingCardOpen()).toBe(true);
+    expect(invocation.return_dbus_error).not.toHaveBeenCalled();
+  });
+
   test("is not kept for a device whose pairing failed after you accepted", async () => {
     const { card, agent, trusted } = await load();
     agent.methods.RequestConfirmationAsync([PHONE, 1], fakeInvocation());
@@ -109,11 +128,28 @@ describe("trust", () => {
     expect(trusted).toEqual([]);
   });
 
-  test("is given at once to a device that is already paired and asks to connect", async () => {
+  test("is not given by allowing once, which covers every service the device asks for until it disconnects", async () => {
+    const { card, agent, trusted } = await load();
+    const [music, controls, nextTime] = [1, 2, 3].map(fakeInvocation);
+    agent.methods.AuthorizeServiceAsync([PHONE, "music"], music);
+    card.acceptPairing();
+    agent.methods.AuthorizeServiceAsync([PHONE, "controls"], controls);
+    expect(music.return_value).toHaveBeenCalledOnce();
+    expect(controls.return_value).toHaveBeenCalledOnce();
+    expect(card.pairingCardOpen()).toBe(false);
+
+    agent.deviceChanged(PHONE, { Connected: false });
+    agent.methods.AuthorizeServiceAsync([PHONE, "music"], nextTime);
+    expect(card.pairingCardOpen()).toBe(true);
+    expect(nextTime.return_value).not.toHaveBeenCalled();
+    expect(trusted).toEqual([]);
+  });
+
+  test("is given at once by always allowing a paired device that asks to connect", async () => {
     const { card, agent, trusted } = await load();
     const invocation = fakeInvocation();
     agent.methods.AuthorizeServiceAsync([PHONE, "uuid"], invocation);
-    card.acceptPairing();
+    card.acceptPairingAlways();
     expect(trusted).toEqual([PHONE]);
     expect(invocation.return_value).toHaveBeenCalledOnce();
   });

@@ -14,13 +14,14 @@ export interface PairingRequest {
 }
 
 export interface PairingAnswers {
-  accept: (pin: string) => void;
+  accept: (pin: string, always: boolean) => void;
   decline: () => void;
 }
 
 export interface PairingWording {
   detail: string;
   accept: string | null;
+  acceptAlways: string | null;
   decline: string;
 }
 
@@ -55,11 +56,19 @@ export function typePairingPin(pin: string): void {
   typedPin = pin;
 }
 
-export function acceptPairing(): void {
+function accept(always: boolean): void {
   if (!unanswered) return;
   if (request.peek()?.kind === "enter-pin" && typedPin === "") return;
   const pin = typedPin;
-  takeAnswersAndClose()?.accept(pin);
+  takeAnswersAndClose()?.accept(pin, always);
+}
+
+export function acceptPairing(): void {
+  accept(false);
+}
+
+export function acceptPairingAlways(): void {
+  accept(true);
 }
 
 export function declinePairing(): void {
@@ -72,30 +81,35 @@ export function pairingWording(kind: PairingKind): PairingWording {
       return {
         detail: "wants to pair. Does it show this code?",
         accept: "Pair",
+        acceptAlways: null,
         decline: "Decline",
       };
     case "allow-pairing":
       return {
         detail: "wants to pair with this computer.",
         accept: "Pair",
+        acceptAlways: null,
         decline: "Decline",
       };
     case "allow-connection":
       return {
         detail: "is paired and wants to connect.",
-        accept: "Always allow",
+        accept: "Allow once",
+        acceptAlways: "Always allow",
         decline: "Decline",
       };
     case "enter-pin":
       return {
         detail: "needs its PIN. Try 0000 if it came without one.",
         accept: "Pair",
+        acceptAlways: null,
         decline: "Decline",
       };
     case "show-code":
       return {
         detail: "is pairing. Type this code on it, then press Enter.",
         accept: null,
+        acceptAlways: null,
         decline: "Hide",
       };
   }
