@@ -9,6 +9,8 @@ const AGENT_PATH = "/io/Astal/ags/BluetoothAgent";
 const SCREEN_AND_YES_NO_KEYS = "DisplayYesNo";
 const NAME_LOOKUP_TIMEOUT_MS = 500;
 
+const keptFromGarbageCollection: unknown[] = [];
+
 const AGENT_INTERFACE = `
 <node>
   <interface name="org.bluez.Agent1">
@@ -116,6 +118,7 @@ export function startBluetoothAgent(): void {
     agent.methods,
   );
   exported.export(bus, AGENT_PATH);
+  keptFromGarbageCollection.push(exported);
 
   function register() {
     const manager = "org.bluez.AgentManager1";
@@ -130,6 +133,7 @@ export function startBluetoothAgent(): void {
           manager,
           "RequestDefaultAgent",
           new GLib.Variant("(o)", [AGENT_PATH]),
+          () => console.log("bluetooth agent: ready to answer pairing"),
         ),
     );
   }

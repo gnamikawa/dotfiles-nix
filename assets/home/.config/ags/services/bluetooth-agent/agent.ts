@@ -20,6 +20,10 @@ export interface DeviceChange {
   Connected?: boolean;
 }
 
+function log(devicePath: string, event: string) {
+  console.log(`bluetooth agent: ${devicePath}: ${event}`);
+}
+
 const sixDigits = (passkey: number) => String(passkey).padStart(6, "0");
 
 export function createBluetoothAgent(bluez: Bluez) {
@@ -27,6 +31,7 @@ export function createBluetoothAgent(bluez: Bluez) {
   let deviceOnCard: string | null = null;
 
   function show(devicePath: string, kind: PairingKind, code?: string) {
+    log(devicePath, kind);
     openPairingCard({ kind, device: bluez.nameOf(devicePath), code }, null);
     deviceOnCard = devicePath;
   }
@@ -38,16 +43,20 @@ export function createBluetoothAgent(bluez: Bluez) {
     replyFor: (pin: string) => unknown,
     code?: string,
   ) {
+    log(devicePath, `asked ${kind}`);
     openPairingCard(
       { kind, device: bluez.nameOf(devicePath), code },
       {
         accept: (pin) => {
+          log(devicePath, `accepted ${kind}`);
           if (kind === "allow-connection") bluez.trust(devicePath);
           else trustOncePaired.add(devicePath);
           invocation.return_value(replyFor(pin));
         },
-        decline: () =>
-          invocation.return_dbus_error("org.bluez.Error.Rejected", "Declined"),
+        decline: () => {
+          log(devicePath, `declined or withdrawn ${kind}`);
+          invocation.return_dbus_error("org.bluez.Error.Rejected", "Declined");
+        },
       },
     );
     deviceOnCard = devicePath;

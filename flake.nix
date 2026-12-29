@@ -191,6 +191,9 @@
           import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
             { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
+        bluetooth-agent-still-answers-after-garbage-collection =
+          import ./tests/bluetooth-agent-still-answers-after-garbage-collection.nix
+            { inherit pkgs agsPackages; };
         auth-screens-carry-their-tokens-and-icons =
           import ./tests/auth-screens-carry-their-tokens-and-icons.nix
             { inherit pkgs greeter sessionLock; };
