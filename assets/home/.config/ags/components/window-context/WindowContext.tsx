@@ -1,21 +1,21 @@
 import { createBinding, createComputed, createEffect, With } from "ags";
 import { Gtk } from "ags/gtk4";
-import { audio, sharedSound } from "../../common/audio";
+import { audio } from "../../common/audio";
 import { onClickRelease } from "../../common/click";
 import { bindLucideIcon } from "../../common/icons";
 import { faderFillPx, osdIconFor } from "../../common/osd";
 import {
   audioScope,
-  cursorIndex,
+  cursoredDevice,
+  deviceSounds,
   focusedSound,
   focusedStreams,
-  focusPulse,
   routeToSpeaker,
-  setCursorIndex,
-  wrapCursor,
 } from "../../common/window-context";
 
 const SILENT = { level: 0, muted: true };
+
+const asPercent = (level: number) => `${Math.round(level * 100)}%`;
 
 export default function WindowContext() {
   const speakers = createBinding(audio, "speakers");
@@ -33,20 +33,17 @@ export default function WindowContext() {
     };
   });
 
-  const sound = createComputed(
-    () =>
-      (audioScope() === "global" ? sharedSound() : focusedSound()) ?? SILENT,
+  const soundOfDevice = (id: number | undefined) =>
+    deviceSounds().get(id ?? -1) ?? SILENT;
+  const sound = createComputed(() =>
+    audioScope() === "global"
+      ? soundOfDevice(cursoredDevice()?.id)
+      : (focusedSound() ?? SILENT),
   );
   const percent = createComputed(() => Math.round(sound().level * 100));
   const soundIcon = createComputed(() =>
     osdIconFor({ kind: "volume", on: !sound().muted }),
   );
-
-  createEffect(() => {
-    focusPulse();
-    audioScope();
-    setCursorIndex(0);
-  });
 
   let card: Gtk.Widget | null = null;
   createEffect(() => {
@@ -70,7 +67,7 @@ export default function WindowContext() {
         <label
           class="window-context-header-label"
           label={audioScope((s) =>
-            s === "global" ? "All windows" : "This window",
+            s === "global" ? "Selected device" : "This window",
           )}
           xalign={0}
           hexpand
@@ -90,7 +87,7 @@ export default function WindowContext() {
         </box>
         <label
           class="window-context-percent"
-          label={percent((p) => `${p}%`)}
+          label={sound((s) => asPercent(s.level))}
           xalign={1}
         />
       </box>
@@ -102,7 +99,7 @@ export default function WindowContext() {
             </box>
           ) : (
             <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-              {d.speakers.map((sp, i) => (
+              {d.speakers.map((sp) => (
                 <box
                   class={`window-context-row ${
                     sp.id === d.currentDeviceId ? "current" : ""
@@ -110,9 +107,9 @@ export default function WindowContext() {
                   $={(self) => {
                     onClickRelease(self, () => routeToSpeaker(sp, d.scope));
                     createEffect(() => {
-                      const idx = wrapCursor(cursorIndex(), d.speakers.length);
                       const ctx = self.get_style_context();
-                      if (idx === i) ctx.add_class("cursored");
+                      if (cursoredDevice()?.id === sp.id)
+                        ctx.add_class("cursored");
                       else ctx.remove_class("cursored");
                     });
                   }}
@@ -131,11 +128,20 @@ export default function WindowContext() {
                     maxWidthChars={40}
                     hexpand
                   />
+                  <label
+                    class="window-context-percent"
+                    visible={d.scope === "global"}
+                    label={createComputed(() => {
+                      const { level, muted } = soundOfDevice(sp.id);
+                      return muted ? "muted" : asPercent(level);
+                    })}
+                    xalign={1}
+                  />
                   <image
                     class="window-context-check"
                     iconName="object-select-symbolic"
                     pixelSize={14}
-                    visible={sp.id === d.currentDeviceId}
+                    opacity={sp.id === d.currentDeviceId ? 1 : 0}
                   />
                 </box>
               ))}

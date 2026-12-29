@@ -1,9 +1,14 @@
 import Gio from "gi://Gio?version=2.0";
 import NM from "gi://NM";
 import AstalBluetooth from "gi://AstalBluetooth";
-import { type Sound, stepGlobalVolume, toggleGlobalMute } from "./audio";
+import type { Sound } from "./audio";
 import { showOsd } from "./osd";
-import { stepWindowVolume, toggleWindowMute } from "./window-context";
+import {
+  stepDeviceVolume,
+  stepWindowVolume,
+  toggleDeviceMute,
+  toggleWindowMute,
+} from "./window-context";
 
 const nmClient = NM.Client.new(null);
 const bluetooth = AstalBluetooth.get_default();
@@ -38,27 +43,27 @@ function showVolumeOsd({ level, muted }: Sound): void {
 }
 
 export function volumeUp(): void {
-  showVolumeOsd(stepGlobalVolume(1));
+  showVolumeOsd(stepDeviceVolume(1));
 }
 
 export function volumeDown(): void {
-  showVolumeOsd(stepGlobalVolume(-1));
+  showVolumeOsd(stepDeviceVolume(-1));
 }
 
 export function volumeMuteToggle(): void {
-  showVolumeOsd(toggleGlobalMute());
+  showVolumeOsd(toggleDeviceMute());
 }
 
 export function focusedVolumeUp(): void {
-  showVolumeOsd(stepWindowVolume(1) ?? stepGlobalVolume(1));
+  showVolumeOsd(stepWindowVolume(1) ?? stepDeviceVolume(1));
 }
 
 export function focusedVolumeDown(): void {
-  showVolumeOsd(stepWindowVolume(-1) ?? stepGlobalVolume(-1));
+  showVolumeOsd(stepWindowVolume(-1) ?? stepDeviceVolume(-1));
 }
 
 export function focusedVolumeMuteToggle(): void {
-  showVolumeOsd(toggleWindowMute() ?? toggleGlobalMute());
+  showVolumeOsd(toggleWindowMute() ?? toggleDeviceMute());
 }
 
 export async function micMuteToggle(): Promise<void> {

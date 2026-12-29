@@ -33,7 +33,7 @@ describe("volume keys", () => {
     return loaded;
   }
 
-  test("step the shared volume by 5% and show the new level", async () => {
+  test("step the default device by 5% and show the new level", async () => {
     const { hardware, osd } = await loadAtLevel(0.4);
     hardware.volumeUp();
     expect(osd.osdContent()).toEqual({ kind: "volume", level: 45, on: true });
@@ -47,7 +47,7 @@ describe("volume keys", () => {
     expect(osd.osdContent()).toEqual({ kind: "volume", level: 30, on: false });
   });
 
-  test("change every window when the focused one makes no sound, so the keys always do something", async () => {
+  test("change the default device when the focused window makes no sound, so the keys always do something", async () => {
     const { hardware, osd } = await loadAtLevel(0.4);
     hardware.focusedVolumeUp();
     expect(osd.osdContent()).toEqual({ kind: "volume", level: 45, on: true });

@@ -41,8 +41,9 @@ prose written into the repository (ADRs, research notes, commit messages).
 - Only the left Alt belongs to the desktop. While the right Alt is held every
   desktop bind is off, so apps receive their own Alt shortcuts.
 - Shift means global. For audio, Alt acts on the focused window and Alt+Shift on
-  every window; the volume keys follow the same rule with and without Shift.
-  Extend that pattern rather than choosing unrelated keys.
+  the output device under the cursor; the volume keys follow the same rule with
+  and without Shift, where Shift alone means the default device. Extend that
+  pattern rather than choosing unrelated keys.
 
 ## Agent skills
 

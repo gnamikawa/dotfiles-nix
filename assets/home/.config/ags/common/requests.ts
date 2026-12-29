@@ -1,9 +1,9 @@
 import { cycleWindowMenu, setWindowMenuOpen } from "./window-menu";
 import {
   activateCursor,
+  hideAudioCard,
   nudgeCursor,
-  setAudioScope,
-  setWindowContextOpen,
+  showAudioCard,
   stepWindowVolume,
   toggleWindowMute,
 } from "./window-context";
@@ -36,8 +36,7 @@ type Reply = (response: string) => void;
 
 function closeAltHoldPeek() {
   setWindowMenuOpen(false);
-  setWindowContextOpen(false);
-  setAudioScope("window");
+  hideAudioCard();
   disableFloatingDimmer();
 }
 
@@ -100,9 +99,8 @@ export function createRequestHandler(clock: () => number) {
           return;
         }
         setSystemMenuOpen(false);
-        setAudioScope("window");
         setWindowMenuOpen(true);
-        setWindowContextOpen(true);
+        showAudioCard("window");
         enableFloatingDimmer();
         res("open");
         return;
@@ -155,8 +153,7 @@ export function createRequestHandler(clock: () => number) {
         }
         closeAltHoldPeek();
         setSystemMenuOpen(true);
-        setAudioScope("global");
-        setWindowContextOpen(true);
+        showAudioCard("global");
         res("open");
         return;
       case "system-menu-close":

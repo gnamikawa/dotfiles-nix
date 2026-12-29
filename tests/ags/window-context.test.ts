@@ -93,19 +93,91 @@ describe("a window without sound", () => {
   });
 });
 
-describe("the router's keyboard cursor", () => {
-  test("wraps any raw value into the row range, so the highlight and Alt+Return agree", async () => {
-    const { module } = await loadWindowContext();
-    expect(module.wrapCursor(-1, 3)).toBe(2);
-    expect(module.wrapCursor(7, 3)).toBe(1);
-    expect(module.wrapCursor(0, 0)).toBe(-1);
+describe("the device cursor", () => {
+  async function loadWithDevices() {
+    const loaded = await loadWindowContext();
+    const wp = await import("./stubs/gi/AstalWp.ts");
+    const speakers = [0.2, 0.5, 0.8].map(
+      (level, i) => new wp.FakeNode(i + 1, level),
+    );
+    wp.fakeAudio.speakers = speakers;
+    wp.fakeAudio.streams = [];
+    Object.assign(wp.fakeAudio.defaultSpeaker, { id: 2, volume: 0.5 });
+    return {
+      ...loaded,
+      wp,
+      levels: () => speakers.map((s) => s.volume),
+      selected: () => loaded.module.selectedDevice()?.id,
+    };
+  }
+
+  test("starts on the default device, so the first press changes what you are most likely hearing", async () => {
+    const { module, levels, selected } = await loadWithDevices();
+    module.showAudioCard("global");
+    expect(selected()).toBe(2);
+    module.stepDeviceVolume(1);
+    expect(levels()).toEqual([0.2, 0.55, 0.8]);
   });
 
-  test("moves freely and is wrapped only when read", async () => {
-    const { module } = await loadWindowContext();
+  test("decides which device the global keys change, without making it the default", async () => {
+    const { module, wp, levels } = await loadWithDevices();
+    module.showAudioCard("global");
+    module.nudgeCursor(1);
+    module.stepDeviceVolume(-1);
+    module.toggleDeviceMute();
+    expect(levels()).toEqual([0.2, 0.5, 0.75]);
+    expect(wp.fakeAudio.speakers.map((s) => s.mute)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(wp.fakeAudio.speakers.some((s) => s.isDefault)).toBe(false);
+  });
+
+  test("wraps past either end of the list", async () => {
+    const { module, selected } = await loadWithDevices();
+    module.showAudioCard("global");
+    module.nudgeCursor(1);
+    module.nudgeCursor(1);
+    expect(selected()).toBe(1);
     module.nudgeCursor(-1);
-    module.nudgeCursor(-1);
-    expect(module.cursorIndex()).toBe(-2);
+    expect(selected()).toBe(3);
+  });
+
+  test("stays on its device when a window title changes or another device connects, so a held key never jumps to the wrong one", async () => {
+    const { module, wp, hyprland, selected } = await loadWithDevices();
+    module.showAudioCard("global");
+    module.nudgeCursor(1);
+    hyprland.emit("event", "windowtitlev2");
+    hyprland.emit("notify::focused-client");
+    wp.fakeAudio.speakers = [new wp.FakeNode(9, 1), ...wp.fakeAudio.speakers];
+    expect(selected()).toBe(3);
+  });
+
+  test("goes back to the default device when the card closes, so Shift with a volume key alone never changes a forgotten one", async () => {
+    const { module, levels, selected } = await loadWithDevices();
+    module.showAudioCard("global");
+    module.nudgeCursor(1);
+    module.hideAudioCard();
+    module.stepDeviceVolume(1);
+    expect(levels()).toEqual([0.2, 0.55, 0.8]);
+    module.showAudioCard("global");
+    expect(selected()).toBe(2);
+  });
+
+  test("starts a window's card on the device that window plays through", async () => {
+    const { module, wp, hyprland, selected } = await loadWithDevices();
+    const stream = new wp.FakeNode(20);
+    stream.targetEndpoint = wp.fakeAudio.speakers[2];
+    wp.fakeAudio.streams = [stream];
+    hyprland.focusedClient = { pid: 5, class: "mpv", title: "film" };
+    module.audioStreamIndex.peek().set(20, {
+      pid: 5,
+      mediaName: "film",
+      playing: true,
+    });
+    module.showAudioCard("window");
+    expect(selected()).toBe(3);
   });
 });
 

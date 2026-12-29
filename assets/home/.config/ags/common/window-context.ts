@@ -45,12 +45,21 @@ export const setWindowContextOpen = set;
 export type AudioScope = "window" | "global";
 const [scope, setScope] = createState<AudioScope>("window");
 export const audioScope = scope;
-export const setAudioScope = setScope;
 
-const [cursor, setCursor] = createState(0);
-export const cursorIndex = cursor;
-export const setCursorIndex = setCursor;
-export const nudgeCursor = (delta: number) => setCursor((v) => v + delta);
+const [selectedDeviceId, setSelectedDeviceId] = createState<number | null>(
+  null,
+);
+
+export function showAudioCard(target: AudioScope): void {
+  setSelectedDeviceId(null);
+  setScope(target);
+  set(true);
+}
+
+export function hideAudioCard(): void {
+  set(false);
+  setScope("window");
+}
 
 const hyprland = AstalHyprland.get_default();
 const windowEvents = {
@@ -64,6 +73,10 @@ const windowEvents = {
   },
 };
 
+hyprland.connect("notify::focused-client", () => {
+  if (scope.peek() === "window") setSelectedDeviceId(null);
+});
+
 export const focusPulse = createExternal(0, (set) => {
   let tick = 0;
   const bump = () => set(++tick);
@@ -75,48 +88,65 @@ export const focusPulse = createExternal(0, (set) => {
   };
 });
 
-function createStreamPulse(signals: string[]) {
+type NodeKind = "stream" | "speaker";
+
+function createNodePulse(kind: NodeKind, signals: string[]) {
+  const liveNodes = (): AstalWp.Node[] =>
+    (kind === "stream" ? audio.streams : audio.speakers) ?? [];
+
   return createExternal(0, (set) => {
     let tick = 0;
     const bump = () => set(++tick);
-    const perStream = new Map<AstalWp.Stream, number[]>();
+    const perNode = new Map<AstalWp.Node, number[]>();
 
-    function subscribe(stream: AstalWp.Stream) {
-      if (perStream.has(stream)) return;
-      perStream.set(
-        stream,
-        signals.map((signal) => stream.connect(signal, bump)),
+    function subscribe(node: AstalWp.Node) {
+      if (perNode.has(node)) return;
+      perNode.set(
+        node,
+        signals.map((signal) => node.connect(signal, bump)),
       );
     }
-    function unsubscribe(stream: AstalWp.Stream) {
-      const ids = perStream.get(stream);
+    function unsubscribe(node: AstalWp.Node) {
+      const ids = perNode.get(node);
       if (!ids) return;
-      for (const id of ids) stream.disconnect(id);
-      perStream.delete(stream);
+      for (const id of ids) node.disconnect(id);
+      perNode.delete(node);
     }
-    function reconcileWithLiveStreams() {
-      const live = new Set(audio.streams ?? []);
-      for (const s of perStream.keys()) if (!live.has(s)) unsubscribe(s);
-      for (const s of live) subscribe(s);
+    function reconcileWithLiveNodes() {
+      const live = new Set(liveNodes());
+      for (const n of perNode.keys()) if (!live.has(n)) unsubscribe(n);
+      for (const n of live) subscribe(n);
       bump();
     }
 
-    reconcileWithLiveStreams();
-    const h1 = audio.connect("stream-added", reconcileWithLiveStreams);
-    const h2 = audio.connect("stream-removed", reconcileWithLiveStreams);
+    reconcileWithLiveNodes();
+    const h1 = audio.connect(`${kind}-added`, reconcileWithLiveNodes);
+    const h2 = audio.connect(`${kind}-removed`, reconcileWithLiveNodes);
     return () => {
       audio.disconnect(h1);
       audio.disconnect(h2);
-      for (const s of [...perStream.keys()]) unsubscribe(s);
+      for (const n of [...perNode.keys()]) unsubscribe(n);
     };
   });
 }
 
-const streamPulse = createStreamPulse([
+const streamPulse = createNodePulse("stream", [
   "notify::state",
   "notify::target-endpoint",
 ]);
-const streamSoundPulse = createStreamPulse(["notify::volume", "notify::mute"]);
+const streamSoundPulse = createNodePulse("stream", [
+  "notify::volume",
+  "notify::mute",
+]);
+const deviceSoundPulse = createNodePulse("speaker", [
+  "notify::volume",
+  "notify::mute",
+]);
+const defaultDevicePulse = createExternal(0, (set) => {
+  let tick = 0;
+  const id = audio.defaultSpeaker.connect("notify::id", () => set(++tick));
+  return () => audio.defaultSpeaker.disconnect(id);
+});
 
 export type Geom = {
   pid: number;
@@ -367,6 +397,48 @@ export function wrapCursor(raw: number, length: number): number {
   return ((raw % length) + length) % length;
 }
 
+function currentDevice(): AstalWp.Endpoint | undefined {
+  const speakers = audio.speakers ?? [];
+  const windowDevice =
+    scope.peek() === "window"
+      ? focusedMatchingStreams()[0]?.targetEndpoint
+      : null;
+  const id = windowDevice?.id ?? audio.defaultSpeaker.id;
+  return speakers.find((s) => s.id === id) ?? speakers[0];
+}
+
+export function selectedDevice(): AstalWp.Endpoint | undefined {
+  const chosen = (audio.speakers ?? []).find(
+    (s) => s.id === selectedDeviceId.peek(),
+  );
+  return chosen ?? currentDevice();
+}
+
+export function nudgeCursor(delta: number): void {
+  const speakers = audio.speakers ?? [];
+  const from = speakers.findIndex((s) => s.id === selectedDevice()?.id);
+  const next = speakers[wrapCursor(from + delta, speakers.length)];
+  if (next) setSelectedDeviceId(next.id);
+}
+
+function deviceTheGlobalKeysChange(): AstalWp.Endpoint {
+  const cardShowsDevices = state.peek() && scope.peek() === "global";
+  const device = cardShowsDevices
+    ? selectedDevice()
+    : (audio.speakers ?? []).find((s) => s.id === audio.defaultSpeaker.id);
+  return device ?? audio.defaultSpeaker;
+}
+
+export function stepDeviceVolume(direction: Direction): Sound {
+  const device = deviceTheGlobalKeysChange();
+  return stepVolumeOf([device], direction) ?? soundOf(device);
+}
+
+export function toggleDeviceMute(): Sound {
+  const device = deviceTheGlobalKeysChange();
+  return toggleMuteOf([device]) ?? soundOf(device);
+}
+
 export function routeToSpeaker(
   speaker: AstalWp.Endpoint,
   target: AudioScope,
@@ -382,9 +454,8 @@ export function routeToSpeaker(
 }
 
 export function activateCursor(target: AudioScope): void {
-  const speakerList = audio.speakers ?? [];
-  const sp = speakerList[wrapCursor(cursor.peek(), speakerList.length)];
-  if (sp) routeToSpeaker(sp, target);
+  const device = selectedDevice();
+  if (device) routeToSpeaker(device, target);
 }
 
 export function stepWindowVolume(direction: Direction): Sound | null {
@@ -512,4 +583,18 @@ export const focusedSound = createComputed((): Sound | null => {
   streamSoundPulse();
   const [first] = focusedStreams();
   return first ? soundOf(first) : null;
+});
+
+export const cursoredDevice = createComputed(() => {
+  selectedDeviceId();
+  scope();
+  defaultDevicePulse();
+  deviceSoundPulse();
+  focusedStreams();
+  return selectedDevice() ?? null;
+});
+
+export const deviceSounds = createComputed((): Map<number, Sound> => {
+  deviceSoundPulse();
+  return new Map((audio.speakers ?? []).map((s) => [s.id, soundOf(s)]));
 });
