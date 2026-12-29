@@ -23,7 +23,7 @@ describe("Firefox PiP rules", function()
 
 	it("rounds a PiP only while it floats, because the rule re-evaluates whenever float flips", function()
 		local rounding = windowRuleWith(recorded, "rounding")
-		assert.are.equal("Picture-in-Picture", rounding.match.title)
+		assert.are.equal("^Picture-in-Picture.*", rounding.match.title)
 		assert.is_true(rounding.match.float)
 	end)
 

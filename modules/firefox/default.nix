@@ -58,11 +58,16 @@ let
     currentVersion = 24;
     newElementCount = 2;
   };
+
+  firefoxWithNamedPipWindows = bleedingEdge.firefox.override {
+    extraAutoConfig = ''pref("general.config.sandbox_enabled", false);'';
+    extraPrefsFiles = [ "${./name-pip-windows.js}" ];
+  };
 in
 {
   programs.firefox = {
     enable = true;
-    package = config.lib.nixGL.wrap bleedingEdge.firefox;
+    package = config.lib.nixGL.wrap firefoxWithNamedPipWindows;
     nativeMessagingHosts = [ pkgs.keepassxc ];
     configPath = ".mozilla/firefox";
     profiles.minimal = {

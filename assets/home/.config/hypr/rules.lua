@@ -3,14 +3,14 @@ hl.window_rule({ match = { class = ".blueman-manager-wrapped" }, float = true })
 hl.window_rule({ match = { class = "org.pulseaudio.pavucontrol" }, float = true })
 hl.window_rule({ match = { class = "Thunar", title = "^rename.*" }, float = true })
 hl.window_rule({
-	match = { class = "firefox", title = "Picture-in-Picture", float = true },
+	match = { class = "firefox", title = "^Picture-in-Picture.*", float = true },
 	rounding = 20,
 })
 
 hl.window_rule({
 	match = {
 		class = "^firefox$",
-		title = "^Picture-in-Picture$",
+		title = "^Picture-in-Picture.*",
 	},
 	suppress_event = "maximize",
 })

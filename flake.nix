@@ -222,6 +222,12 @@
         blender-offers-vmv-as-an-extension-you-switch-on =
           import ./tests/blender-offers-vmv-as-an-extension-you-switch-on.nix
             { inherit pkgs blender; };
+        firefox-pip-windows-carry-their-tab-title =
+          import ./tests/firefox-pip-windows-carry-their-tab-title.nix
+            {
+              inherit pkgs;
+              firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
+            };
         fspy-runs-without-network = import ./tests/fspy-runs-without-network.nix { inherit pkgs fspy; };
         shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {
