@@ -38,6 +38,21 @@ function client(overrides: Record<string, unknown>) {
   };
 }
 
+function live(overrides: Record<string, unknown>) {
+  return {
+    address: "0xnew",
+    initialClass: "firefox",
+    initialTitle: "Picture-in-Picture",
+    floating: false,
+    monitor: PRIMARY.id,
+    workspace: { id: PRIMARY.activeWorkspace.id },
+    at: [100, 100],
+    size: [800, 600],
+    fullscreen: 0,
+    ...overrides,
+  };
+}
+
 async function loadAdapter(arrange: {
   monitors: unknown[];
   clients?: unknown[];
@@ -72,6 +87,13 @@ describe("recognising a Firefox PiP", () => {
     const renamed = client({ title: "Some Video - YouTube" });
     const { adapter, sentBatches } = await loadAdapter({ monitors: [PRIMARY] });
     adapter.handle(renamed as never);
+    expect(sentBatches()).toHaveLength(1);
+  });
+
+  test("accepts an initial title that already names the video, because Firefox may name the window before it is mapped", async () => {
+    const named = client({ initialTitle: "Picture-in-Picture — Some Video" });
+    const { adapter, sentBatches } = await loadAdapter({ monitors: [PRIMARY] });
+    adapter.handle(named as never);
     expect(sentBatches()).toHaveLength(1);
   });
 
@@ -144,12 +166,11 @@ describe("the window orchestrator", () => {
 
 describe("cycling the Primary PiP", () => {
   test("restores focus and cursor in the same batch, because moving a PiP to another monitor warps them onto it", async () => {
-    const tiled = client({ address: "0xtiled" });
     const focused = { address: "0xeditor" };
     const { adapter, hyprland, sentBatches } = await loadAdapter({
       monitors: [PRIMARY],
-      clients: [tiled],
     });
+    hyprland.liveClients = [live({ address: "0xtiled" })];
     hyprland.focusedClient = focused;
     hyprland.cursor_position = { x: 5, y: 6 };
 
@@ -160,6 +181,45 @@ describe("cycling the Primary PiP", () => {
     expect(
       batch.endsWith("dispatch hl.dsp.cursor.move({ x = 5, y = 6 })"),
     ).toBe(true);
+  });
+
+  test("brings a dragged Primary back instead of swapping it, reading its position from Hyprland because Astal gets no event for a drag", async () => {
+    const corner = { x: CORNER_X, y: 82, width: 426, height: 240 };
+    const { adapter, hyprland, sentBatches } = await loadAdapter({
+      monitors: [PRIMARY, MEDIA],
+      clients: [
+        client({ address: "0xprimary", floating: true, ...corner }),
+        client({ address: "0xtiled", monitor: { id: MEDIA.id } }),
+      ],
+      satelliteDescription: MEDIA.description,
+    });
+    hyprland.liveClients = [
+      live({
+        address: "0xprimary",
+        floating: true,
+        at: [700, 400],
+        size: [426, 240],
+      }),
+      live({ address: "0xtiled", monitor: MEDIA.id }),
+    ];
+
+    adapter.cyclePrimaryPip();
+
+    const batch = sentBatches()[0] ?? "";
+    expect(batch).toContain(
+      `window = "address:0xprimary", x = ${CORNER_X}, y = 82`,
+    );
+    expect(batch).not.toContain("0xtiled");
+  });
+
+  test("uses Astal's cached positions when Hyprland's socket is busy, so the key still does something", async () => {
+    const { adapter, hyprland, sentBatches } = await loadAdapter({
+      monitors: [PRIMARY],
+      clients: [client({ address: "0xtiled" })],
+    });
+    vi.spyOn(hyprland, "message").mockReturnValueOnce("");
+    adapter.cyclePrimaryPip();
+    expect(sentBatches()[0]).toContain("0xtiled");
   });
 
   test("sends nothing when there is no PiP, so pressing the key repeatedly costs nothing", async () => {

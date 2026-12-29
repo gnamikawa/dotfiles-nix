@@ -17,9 +17,12 @@ const TITLE_MATCH = "Picture-in-Picture";
 const hyprland = AstalHyprland.get_default();
 const config = loadConfig();
 
-function isPipClient(client: AstalHyprland.Client): boolean {
+type Named = { initialClass: string; initialTitle: string };
+
+function isPipClient(client: Named): boolean {
   return (
-    client.initialClass === CLASS_MATCH && client.initialTitle === TITLE_MATCH
+    client.initialClass === CLASS_MATCH &&
+    client.initialTitle.startsWith(TITLE_MATCH)
   );
 }
 
@@ -45,6 +48,36 @@ function snapshotClient(client: AstalHyprland.Client): PipSnapshot {
     height: client.height,
     fullscreen: client.fullscreen !== AstalHyprland.Fullscreen.NONE,
   };
+}
+
+type ClientJson = Named & {
+  address: string;
+  floating: boolean;
+  monitor: number;
+  workspace: { id: number };
+  at: [number, number];
+  size: [number, number];
+  fullscreen: number;
+};
+
+function readLivePips(): PipSnapshot[] {
+  let clients: ClientJson[];
+  try {
+    clients = JSON.parse(hyprland.message("j/clients"));
+  } catch {
+    return hyprland.clients.filter(isPipClient).map(snapshotClient);
+  }
+  return clients.filter(isPipClient).map((client) => ({
+    address: client.address.replace(/^0x/, ""),
+    floating: client.floating,
+    monitorId: client.monitor,
+    workspaceId: client.workspace.id,
+    x: client.at[0],
+    y: client.at[1],
+    width: client.size[0],
+    height: client.size[1],
+    fullscreen: client.fullscreen !== 0,
+  }));
 }
 
 function snapshotMonitor(monitor: AstalHyprland.Monitor): MonitorSnapshot {
@@ -102,8 +135,9 @@ export function cyclePrimaryPip(): void {
   const satellite = findSatelliteMonitor();
   const satelliteSnap = satellite ? snapshotMonitor(satellite) : null;
 
-  const pips = hyprland.clients.filter(isPipClient).map(snapshotClient);
-  const focusedAddress = hyprland.get_focused_client()?.address ?? null;
+  const pips = readLivePips();
+  const focusedAddress =
+    hyprland.get_focused_client()?.address.replace(/^0x/, "") ?? null;
   const cursor = snapshotCursor();
 
   const cycle = computeCycle(

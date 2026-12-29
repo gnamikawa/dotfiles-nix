@@ -111,8 +111,6 @@ for _, scope in ipairs({ mod, everyWindow }) do
 	bindAudio(scope .. " + UP", "window-context-cursor-up")
 	bindAudio(scope .. " + DOWN", "window-context-cursor-down")
 end
-bindAudio(mod .. " + LEFT", "window-stream-prev")
-bindAudio(mod .. " + RIGHT", "window-stream-next")
 bindAudio(mod .. " + RETURN", "window-context-activate")
 bindAudio(everyWindow .. " + RETURN", "global-audio-activate")
 

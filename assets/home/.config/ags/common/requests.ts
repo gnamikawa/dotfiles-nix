@@ -1,7 +1,6 @@
 import { cycleWindowMenu, setWindowMenuOpen } from "./window-menu";
 import {
   activateCursor,
-  chooseStream,
   nudgeCursor,
   setAudioScope,
   setWindowContextOpen,
@@ -117,14 +116,6 @@ export function createRequestHandler(clock: () => number) {
       case "window-context-activate":
         activateCursor("window");
         res("activate");
-        return;
-      case "window-stream-prev":
-        chooseStream(-1);
-        res("prev");
-        return;
-      case "window-stream-next":
-        chooseStream(1);
-        res("next");
         return;
       case "global-audio-activate":
         activateCursor("global");

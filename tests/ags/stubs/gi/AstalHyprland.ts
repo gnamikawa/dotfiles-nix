@@ -7,6 +7,10 @@ export const fakeHyprland = {
   cursor_position: null as { x: number; y: number } | null,
   focusedClient: null as unknown,
   handlers: new Map<string, Handler[]>(),
+  liveClients: [] as unknown[],
+  message() {
+    return JSON.stringify(this.liveClients);
+  },
   get cursorPosition() {
     return this.cursor_position;
   },
@@ -33,6 +37,7 @@ export const fakeHyprland = {
 export function resetFakeHyprland() {
   fakeHyprland.monitors = [];
   fakeHyprland.clients = [];
+  fakeHyprland.liveClients = [];
   fakeHyprland.focusedMonitor = null;
   fakeHyprland.cursor_position = null;
   fakeHyprland.focusedClient = null;

@@ -64,8 +64,6 @@ describe("ags requests", () => {
       "focused-volume-up",
       "focused-volume-down",
       "focused-volume-mute-toggle",
-      "window-stream-prev",
-      "window-stream-next",
       "global-audio-activate",
       "runner-open",
       "runner-close",
