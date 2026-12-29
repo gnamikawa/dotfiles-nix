@@ -47,6 +47,12 @@ describe("volume keys", () => {
     expect(osd.osdContent()).toEqual({ kind: "volume", level: 30, on: false });
   });
 
+  test("change every window when the focused one makes no sound, so the keys always do something", async () => {
+    const { hardware, osd } = await loadAtLevel(0.4);
+    hardware.focusedVolumeUp();
+    expect(osd.osdContent()).toEqual({ kind: "volume", level: 45, on: true });
+  });
+
   test("toggle the microphone and show only whether it is muted", async () => {
     const { hardware, osd } = await loadHardware({
       "wpctl get-volume @DEFAULT_AUDIO_SOURCE@": "Volume: 1.00 [MUTED]",

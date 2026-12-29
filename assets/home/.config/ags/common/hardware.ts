@@ -3,6 +3,7 @@ import NM from "gi://NM";
 import AstalBluetooth from "gi://AstalBluetooth";
 import { type Sound, stepGlobalVolume, toggleGlobalMute } from "./audio";
 import { showOsd } from "./osd";
+import { stepWindowVolume, toggleWindowMute } from "./window-context";
 
 const nmClient = NM.Client.new(null);
 const bluetooth = AstalBluetooth.get_default();
@@ -46,6 +47,18 @@ export function volumeDown(): void {
 
 export function volumeMuteToggle(): void {
   showVolumeOsd(toggleGlobalMute());
+}
+
+export function focusedVolumeUp(): void {
+  showVolumeOsd(stepWindowVolume(1) ?? stepGlobalVolume(1));
+}
+
+export function focusedVolumeDown(): void {
+  showVolumeOsd(stepWindowVolume(-1) ?? stepGlobalVolume(-1));
+}
+
+export function focusedVolumeMuteToggle(): void {
+  showVolumeOsd(toggleWindowMute() ?? toggleGlobalMute());
 }
 
 export async function micMuteToggle(): Promise<void> {

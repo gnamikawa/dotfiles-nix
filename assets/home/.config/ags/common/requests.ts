@@ -1,10 +1,7 @@
-import {
-  cycleWindowMenu,
-  setWindowMenuOpen,
-  windowMenuOpen,
-} from "./window-menu";
+import { cycleWindowMenu, setWindowMenuOpen } from "./window-menu";
 import {
   activateCursor,
+  chooseStream,
   nudgeCursor,
   setAudioScope,
   setWindowContextOpen,
@@ -12,12 +9,15 @@ import {
   toggleWindowMute,
 } from "./window-context";
 import { setRunnerOpen } from "./runner";
-import { setSystemMenuOpen } from "./system-menu";
+import { setSystemMenuOpen, systemMenuOpen } from "./system-menu";
 import { bumpLayoutTick } from "./workspace-viz";
 import {
   volumeUp,
   volumeDown,
   volumeMuteToggle,
+  focusedVolumeUp,
+  focusedVolumeDown,
+  focusedVolumeMuteToggle,
   micMuteToggle,
   brightnessUp,
   brightnessDown,
@@ -45,6 +45,12 @@ const HARDWARE_VERBS: Record<string, [() => unknown, string]> = {
   "volume-up": [volumeUp, "volume-raised"],
   "volume-down": [volumeDown, "volume-lowered"],
   "volume-mute-toggle": [volumeMuteToggle, "volume-mute-toggled"],
+  "focused-volume-up": [focusedVolumeUp, "focused-volume-raised"],
+  "focused-volume-down": [focusedVolumeDown, "focused-volume-lowered"],
+  "focused-volume-mute-toggle": [
+    focusedVolumeMuteToggle,
+    "focused-volume-mute-toggled",
+  ],
   "window-volume-up": [() => stepWindowVolume(1), "window-volume-raised"],
   "window-volume-down": [() => stepWindowVolume(-1), "window-volume-lowered"],
   "window-volume-mute-toggle": [toggleWindowMute, "window-volume-mute-toggled"],
@@ -70,6 +76,7 @@ export function createRequestHandler(clock: () => number) {
     switch (argv[0]) {
       case "window-menu-open": {
         const now = clock();
+        if (systemMenuOpen.peek()) lastAltPressAt = 0;
         if (now - lastAltPressAt < ALT_DOUBLE_PRESS_MS) {
           lastAltPressAt = 0;
           setSystemMenuOpen(false);
@@ -80,6 +87,7 @@ export function createRequestHandler(clock: () => number) {
         }
         lastAltPressAt = now;
         setSystemMenuOpen(false);
+        setAudioScope("window");
         setWindowMenuOpen(true);
         setWindowContextOpen(true);
         enableFloatingDimmer();
@@ -110,15 +118,13 @@ export function createRequestHandler(clock: () => number) {
         activateCursor("window");
         res("activate");
         return;
-      case "global-audio-open":
-        setAudioScope("global");
-        setWindowContextOpen(true);
-        res("open");
+      case "window-stream-prev":
+        chooseStream(-1);
+        res("prev");
         return;
-      case "global-audio-close":
-        setAudioScope("window");
-        setWindowContextOpen(windowMenuOpen.peek());
-        res("close");
+      case "window-stream-next":
+        chooseStream(1);
+        res("next");
         return;
       case "global-audio-activate":
         activateCursor("global");
@@ -136,10 +142,13 @@ export function createRequestHandler(clock: () => number) {
       case "system-menu-open":
         closeAltHoldPeek();
         setSystemMenuOpen(true);
+        setAudioScope("global");
+        setWindowContextOpen(true);
         res("open");
         return;
       case "system-menu-close":
         setSystemMenuOpen(false);
+        closeAltHoldPeek();
         res("close");
         return;
       case "workspace-layout-changed":

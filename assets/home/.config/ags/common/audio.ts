@@ -111,16 +111,22 @@ export function toggleGlobalMute(): Sound {
   return changeGlobalSound(({ level, muted }) => ({ level, muted: !muted }));
 }
 
-export function stepVolumeOf(nodes: AstalWp.Node[], direction: Direction) {
-  if (nodes.length === 0) return;
+export function stepVolumeOf(
+  nodes: AstalWp.Node[],
+  direction: Direction,
+): Sound | null {
+  if (nodes.length === 0) return null;
   const { level, muted } = soundOf(nodes[0]);
-  applySound(nodes, { level: steppedLevel(level, direction), muted });
+  const next = { level: steppedLevel(level, direction), muted };
+  applySound(nodes, next);
+  return next;
 }
 
-export function toggleMuteOf(nodes: AstalWp.Node[]): void {
-  if (nodes.length === 0) return;
-  const { mute } = nodes[0];
-  for (const node of nodes) node.set_mute(!mute);
+export function toggleMuteOf(nodes: AstalWp.Node[]): Sound | null {
+  if (nodes.length === 0) return null;
+  const { level, muted } = soundOf(nodes[0]);
+  for (const node of nodes) node.set_mute(!muted);
+  return { level, muted: !muted };
 }
 
 export function makeGlobalDevice(speaker: AstalWp.Endpoint): void {

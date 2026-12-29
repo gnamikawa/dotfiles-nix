@@ -6,6 +6,7 @@ import { bindLucideIcon } from "../../common/icons";
 import { faderFillPx, osdIconFor } from "../../common/osd";
 import {
   audioScope,
+  chosenVideo,
   cursorIndex,
   focusedSound,
   focusedStreams,
@@ -42,6 +43,15 @@ export default function WindowContext() {
     osdIconFor({ kind: "volume", on: !sound().muted }),
   );
 
+  const heading = createComputed(() => {
+    if (audioScope() === "global") return "All windows";
+    const video = chosenVideo();
+    if (!video) return "This window";
+    return video.count > 1
+      ? `${video.position}/${video.count} ${video.name}`
+      : video.name;
+  });
+
   createEffect(() => {
     focusPulse();
     audioScope();
@@ -69,9 +79,9 @@ export default function WindowContext() {
       <box class="window-context-header" spacing={8}>
         <label
           class="window-context-header-label"
-          label={audioScope((s) =>
-            s === "global" ? "All windows" : "This window",
-          )}
+          label={heading}
+          ellipsize={3}
+          maxWidthChars={24}
           xalign={0}
           hexpand
         />

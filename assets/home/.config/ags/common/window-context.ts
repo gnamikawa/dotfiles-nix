@@ -278,33 +278,92 @@ function titleNamesTheVisibleTab(window: WindowShape): boolean {
   return window.class === "firefox" && window.title !== "Picture-in-Picture";
 }
 
+function claims(title: string, stream: StreamInfo | undefined): boolean {
+  const name = withoutUnreadCount(stream?.mediaName ?? "");
+  return name.length > 0 && title.includes(name);
+}
+
+export type WindowAudio<S> = { acting: S[]; choices: S[] };
+
+type OtherWindows = { titles: string[]; chosen: number[] };
+
 export function matchStreamsToWindow<S extends StreamShape>(
   streams: S[],
   info: Map<number, StreamInfo>,
   focused: WindowShape | null,
-): S[] {
-  const pid = focused?.pid ?? 0;
-  if (pid <= 0) return [];
-  const title = focused?.title ?? "";
-  const pidStreams = streams.filter(
-    (s) => info.get(s.id)?.pid === pid && s.state !== AstalWp.NodeState.ERROR,
+  others: OtherWindows = { titles: [], chosen: [] },
+  chosen?: number,
+): WindowAudio<S> {
+  const only = (acting: S[]) => ({ acting, choices: [] });
+  if (!focused || focused.pid <= 0) return only([]);
+  const own = streams.filter(
+    (s) =>
+      info.get(s.id)?.pid === focused.pid &&
+      s.state !== AstalWp.NodeState.ERROR,
   );
-  const byTitle = pidStreams.filter((s) => {
-    const name = withoutUnreadCount(info.get(s.id)?.mediaName ?? "");
-    return name.length > 0 && title.includes(name);
-  });
-  if (byTitle.length > 0) return byTitle;
-  if (pidStreams.length === 1) return pidStreams;
-  if (!focused || titleNamesTheVisibleTab(focused)) return [];
-  return pidStreams.filter((s) => info.get(s.id)?.playing);
+  const byTitle = own.filter((s) =>
+    claims(focused.title ?? "", info.get(s.id)),
+  );
+  if (byTitle.length > 0) return only(byTitle);
+
+  const playing = own.filter((s) => info.get(s.id)?.playing);
+  if (others.titles.length === 0) {
+    if (own.length === 1) return only(own);
+    return only(titleNamesTheVisibleTab(focused) ? [] : playing);
+  }
+  if (titleNamesTheVisibleTab(focused)) return only([]);
+
+  const choices = own
+    .filter((s) => own.length === 1 || playing.includes(s) || s.id === chosen)
+    .sort((a, b) => a.id - b.id);
+  const belongsElsewhere = (s: S) =>
+    others.chosen.includes(s.id) ||
+    others.titles.some((title) => claims(title, info.get(s.id)));
+  const best =
+    choices.find((s) => s.id === chosen) ??
+    choices.find((s) => !belongsElsewhere(s)) ??
+    choices[0];
+  return { acting: best ? [best] : [], choices };
 }
 
-export function focusedMatchingStreams(): AstalWp.Stream[] {
+const [chosenStreams, setChosenStreams] = createState(
+  new Map<string, number>(),
+);
+
+function readFocusedAudio(): WindowAudio<AstalWp.Stream> {
+  const focused = hyprland.get_focused_client();
+  const others = (hyprland.get_clients() ?? []).filter(
+    (c) => c.pid === focused?.pid && c.address !== focused?.address,
+  );
+  const chosen = chosenStreams.peek();
   return matchStreamsToWindow(
     audio.streams ?? [],
     audioStreamIndex.peek(),
-    hyprland.get_focused_client(),
+    focused,
+    {
+      titles: others.map((c) => c.title ?? ""),
+      chosen: others.flatMap((c) => chosen.get(c.address) ?? []),
+    },
+    chosen.get(focused?.address ?? ""),
   );
+}
+
+function rememberChoice(stream: AstalWp.Stream): void {
+  const address = hyprland.get_focused_client()?.address;
+  if (address) setChosenStreams((all) => new Map(all).set(address, stream.id));
+}
+
+export function focusedMatchingStreams(): AstalWp.Stream[] {
+  const { acting, choices } = readFocusedAudio();
+  if (choices.length > 0 && acting[0]) rememberChoice(acting[0]);
+  return acting;
+}
+
+export function chooseStream(delta: number): void {
+  const { acting, choices } = readFocusedAudio();
+  if (choices.length === 0) return;
+  const next = choices.indexOf(acting[0]) + delta;
+  rememberChoice(choices[wrapCursor(next, choices.length)]);
 }
 
 export function wrapCursor(raw: number, length: number): number {
@@ -332,12 +391,12 @@ export function activateCursor(target: AudioScope): void {
   if (sp) routeToSpeaker(sp, target);
 }
 
-export function stepWindowVolume(direction: Direction): void {
-  stepVolumeOf(focusedMatchingStreams(), direction);
+export function stepWindowVolume(direction: Direction): Sound | null {
+  return stepVolumeOf(focusedMatchingStreams(), direction);
 }
 
-export function toggleWindowMute(): void {
-  toggleMuteOf(focusedMatchingStreams());
+export function toggleWindowMute(): Sound | null {
+  return toggleMuteOf(focusedMatchingStreams());
 }
 
 export function parsePwDumpStreams(
@@ -431,9 +490,13 @@ export const audioStreamIndex = createExternal(
     const stopRefreshingOnOpen = windowContextOpen.subscribe(() => {
       if (windowContextOpen.peek()) refreshes.requestImmediate();
     });
+    const stopRefreshingOnPlayback = streamPulse.subscribe(() =>
+      refreshes.requestImmediate(),
+    );
     return () => {
       disposed = true;
       stopRefreshingOnOpen();
+      stopRefreshingOnPlayback();
       audio.disconnect(streamAddedId);
       audio.disconnect(streamRemovedId);
       disconnectWindowEvents();
@@ -442,14 +505,26 @@ export const audioStreamIndex = createExternal(
   },
 );
 
-export const focusedStreams = createComputed(() => {
+const focusedAudio = createComputed(() => {
   focusPulse();
   streamPulse();
-  return matchStreamsToWindow(
-    audio.streams ?? [],
-    audioStreamIndex(),
-    hyprland.get_focused_client(),
-  );
+  audioStreamIndex();
+  chosenStreams();
+  return readFocusedAudio();
+});
+
+export const focusedStreams = createComputed(() => focusedAudio().acting);
+
+export const chosenVideo = createComputed(() => {
+  const { acting, choices } = focusedAudio();
+  if (choices.length === 0) return null;
+  return {
+    name: withoutUnreadCount(
+      audioStreamIndex().get(acting[0].id)?.mediaName ?? "",
+    ),
+    position: choices.indexOf(acting[0]) + 1,
+    count: choices.length,
+  };
 });
 
 export const focusedSound = createComputed((): Sound | null => {

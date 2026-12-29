@@ -43,46 +43,26 @@ hl.bind("CTRL + SHIFT + 2", hl.dsp.exec_cmd("grimblast copy output"))
 hl.bind("CTRL + SHIFT + 3", hl.dsp.exec_cmd("grimblast copy active"))
 hl.bind("CTRL + SHIFT + 4", hl.dsp.exec_cmd("grimblast copy area"))
 
-hl.bind(
-	"XF86AudioRaiseVolume",
-	hl.dsp.exec_cmd("ags request volume-up >/dev/null"),
-	{ locked = true, repeating = true }
-)
-hl.bind(
-	"XF86AudioLowerVolume",
-	hl.dsp.exec_cmd("ags request volume-down >/dev/null"),
-	{ locked = true, repeating = true }
-)
-hl.bind(
-	"XF86AudioMute",
-	hl.dsp.exec_cmd("ags request volume-mute-toggle >/dev/null"),
-	{ locked = true, repeating = true }
-)
-
-local everyWindow = mod .. " + CTRL"
+local everyWindow = mod .. " + SHIFT"
 
 local function bindAudio(keys, verb, options)
 	hl.bind(keys, hl.dsp.exec_cmd("ags request " .. verb .. " >/dev/null"), options)
 end
 
-bindAudio(mod .. " + EQUAL", "window-volume-up", { repeating = true })
-bindAudio(mod .. " + MINUS", "window-volume-down", { repeating = true })
-bindAudio(mod .. " + M", "window-volume-mute-toggle")
-bindAudio(mod .. " + XF86AudioRaiseVolume", "window-volume-up", { repeating = true })
-bindAudio(mod .. " + XF86AudioLowerVolume", "window-volume-down", { repeating = true })
-bindAudio(mod .. " + XF86AudioMute", "window-volume-mute-toggle")
-
-bindAudio(everyWindow .. " + EQUAL", "volume-up", { repeating = true })
-bindAudio(everyWindow .. " + MINUS", "volume-down", { repeating = true })
-bindAudio(everyWindow .. " + M", "volume-mute-toggle")
-
-for _, ctrlKey in ipairs({ "Control_L", "Control_R" }) do
-	bindAudio(mod .. " + " .. ctrlKey, "global-audio-open", { non_consuming = true })
-	bindAudio(everyWindow .. " + " .. ctrlKey, "global-audio-close", { release = true, transparent = true })
+local volumeKeys = {
+	{ media = "XF86AudioRaiseVolume", letter = "EQUAL", verb = "volume-up", options = { repeating = true } },
+	{ media = "XF86AudioLowerVolume", letter = "MINUS", verb = "volume-down", options = { repeating = true } },
+	{ media = "XF86AudioMute", letter = "M", verb = "volume-mute-toggle", options = {} },
+}
+for _, key in ipairs(volumeKeys) do
+	local evenWhenLocked = { locked = true, repeating = true }
+	bindAudio(key.media, "focused-" .. key.verb, evenWhenLocked)
+	bindAudio("SHIFT + " .. key.media, key.verb, evenWhenLocked)
+	for _, name in ipairs({ key.media, key.letter }) do
+		bindAudio(mod .. " + " .. name, "window-" .. key.verb, key.options)
+		bindAudio(everyWindow .. " + " .. name, key.verb, key.options)
+	end
 end
-bindAudio("CTRL + Alt_L", "global-audio-open", { non_consuming = true })
-bindAudio(everyWindow .. " + Alt_L", "window-menu-close", { release = true, transparent = true })
-bindAudio(everyWindow .. " + SHIFT + Alt_L", "window-menu-close", { release = true, transparent = true })
 
 local workspaceLayouts = {}
 local function toggleWorkspaceLayout()
@@ -131,6 +111,8 @@ for _, scope in ipairs({ mod, everyWindow }) do
 	bindAudio(scope .. " + UP", "window-context-cursor-up")
 	bindAudio(scope .. " + DOWN", "window-context-cursor-down")
 end
+bindAudio(mod .. " + LEFT", "window-stream-prev")
+bindAudio(mod .. " + RIGHT", "window-stream-next")
 bindAudio(mod .. " + RETURN", "window-context-activate")
 bindAudio(everyWindow .. " + RETURN", "global-audio-activate")
 

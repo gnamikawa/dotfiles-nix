@@ -61,8 +61,11 @@ describe("ags requests", () => {
       "window-volume-up",
       "window-volume-down",
       "window-volume-mute-toggle",
-      "global-audio-open",
-      "global-audio-close",
+      "focused-volume-up",
+      "focused-volume-down",
+      "focused-volume-mute-toggle",
+      "window-stream-prev",
+      "window-stream-next",
       "global-audio-activate",
       "runner-open",
       "runner-close",
@@ -132,29 +135,33 @@ describe("holding Alt", () => {
   });
 });
 
-describe("adding Ctrl to a held Alt", () => {
-  test("switches the audio card to every window, and releasing Ctrl switches it back", async () => {
-    const { send, windowContext } = await loadRequests();
+describe("adding Shift to a held Alt", () => {
+  test("shows the audio card for every window beside the system menu, and releasing Shift returns to the window's card", async () => {
+    const { send, windowContext, systemMenu } = await loadRequests();
     send("window-menu-open");
-    send("global-audio-open");
+    send("system-menu-open");
     expect(windowContext.audioScope()).toBe("global");
-    send("global-audio-close");
+    expect(windowContext.windowContextOpen()).toBe(true);
+    expect(send("window-menu-open")).toEqual(["open"]);
     expect(windowContext.audioScope()).toBe("window");
-    expect(windowContext.windowContextOpen()).toBe(true);
+    expect(systemMenu.systemMenuOpen()).toBe(false);
   });
 
-  test("leaves nothing open when Ctrl went down first and comes up first, because the Alt-hold peek never opened", async () => {
-    const { send, windowContext } = await loadRequests();
-    send("global-audio-open");
-    expect(windowContext.windowContextOpen()).toBe(true);
-    send("global-audio-close");
+  test("never counts a quick Shift chord as a double Alt press, so a global volume step does not move the PiP", async () => {
+    const { send, advance } = await loadRequests();
+    send("window-menu-open");
+    advance(50);
+    send("system-menu-open");
+    advance(50);
+    expect(send("window-menu-open")).toEqual(["open"]);
+  });
+
+  test("closes everything when Alt is released first", async () => {
+    const { send, windowContext, systemMenu } = await loadRequests();
+    send("system-menu-open");
+    send("system-menu-close");
+    expect(systemMenu.systemMenuOpen()).toBe(false);
     expect(windowContext.windowContextOpen()).toBe(false);
-  });
-
-  test("is forgotten when Alt is released, so the next peek starts with the window", async () => {
-    const { send, windowContext } = await loadRequests();
-    send("global-audio-open");
-    send("window-menu-close");
     expect(windowContext.audioScope()).toBe("window");
   });
 });

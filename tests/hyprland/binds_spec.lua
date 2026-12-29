@@ -129,36 +129,37 @@ describe("audio keys", function()
 	end)
 end)
 
-describe("Alt+Ctrl", function()
+describe("Shift on an audio key", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 
 	local function verb(keys)
 		return hl.commandOf(hl.bindFor(recorded, keys)):match("^ags request (%S+)")
 	end
 
-	it("widens an audio key from this window to every window", function()
-		assert.are.equal("window-volume-up", verb("ALT + EQUAL"))
-		assert.are.equal("volume-up", verb("ALT + CTRL + EQUAL"))
-		assert.are.equal("window-volume-down", verb("ALT + MINUS"))
-		assert.are.equal("volume-down", verb("ALT + CTRL + MINUS"))
-		assert.are.equal("window-volume-mute-toggle", verb("ALT + M"))
-		assert.are.equal("volume-mute-toggle", verb("ALT + CTRL + M"))
-		assert.are.equal("window-context-activate", verb("ALT + RETURN"))
-		assert.are.equal("global-audio-activate", verb("ALT + CTRL + RETURN"))
-	end)
-
-	it("shows the global card whichever key goes down first", function()
-		for _, keys in ipairs({ "ALT + Control_L", "ALT + Control_R", "CTRL + Alt_L" }) do
-			assert.are.equal("global-audio-open", verb(keys))
-			assert.is_true(hl.bindFor(recorded, keys).options.non_consuming)
+	it("widens it from the focused window to every window", function()
+		for key, action in pairs({
+			EQUAL = "volume-up",
+			MINUS = "volume-down",
+			M = "volume-mute-toggle",
+			XF86AudioRaiseVolume = "volume-up",
+			XF86AudioLowerVolume = "volume-down",
+			XF86AudioMute = "volume-mute-toggle",
+		}) do
+			assert.are.equal("window-" .. action, verb("ALT + " .. key))
+			assert.are.equal(action, verb("ALT + SHIFT + " .. key))
 		end
+		assert.are.equal("window-context-activate", verb("ALT + RETURN"))
+		assert.are.equal("global-audio-activate", verb("ALT + SHIFT + RETURN"))
 	end)
 
-	it("returns to the window's card when Ctrl is released and closes when Alt is", function()
-		assert.are.equal("global-audio-close", verb("ALT + CTRL + Control_L"))
-		assert.are.equal("global-audio-close", verb("ALT + CTRL + Control_R"))
-		assert.are.equal("window-menu-close", verb("ALT + CTRL + Alt_L"))
-		assert.are.equal("window-menu-close", verb("ALT + CTRL + SHIFT + Alt_L"))
+	it("means the same on the volume keys without Alt", function()
+		assert.are.equal("focused-volume-up", verb("XF86AudioRaiseVolume"))
+		assert.are.equal("volume-up", verb("SHIFT + XF86AudioRaiseVolume"))
+	end)
+
+	it("moves the same highlight in both cards", function()
+		assert.are.equal(verb("ALT + UP"), verb("ALT + SHIFT + UP"))
+		assert.are.equal(verb("ALT + DOWN"), verb("ALT + SHIFT + DOWN"))
 	end)
 end)
 

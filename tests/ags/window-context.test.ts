@@ -127,7 +127,7 @@ describe("matching a window's audio streams", () => {
       [2, { pid: 100, mediaName: "TETR.IO", playing: true }],
     ]);
     expect(
-      module.matchStreamsToWindow([youtube, otherTab], info, firefox),
+      module.matchStreamsToWindow([youtube, otherTab], info, firefox).acting,
     ).toEqual([youtube]);
   });
 
@@ -137,7 +137,9 @@ describe("matching a window's audio streams", () => {
     const info = new Map([
       [1, { pid: 100, mediaName: "Lo-fi beats - YouTube", playing: false }],
     ]);
-    expect(module.matchStreamsToWindow([idle], info, firefox)).toEqual([idle]);
+    expect(module.matchStreamsToWindow([idle], info, firefox).acting).toEqual([
+      idle,
+    ]);
   });
 
   test("excludes streams in an error state, which cannot be retargeted", async () => {
@@ -146,7 +148,9 @@ describe("matching a window's audio streams", () => {
     const info = new Map([
       [1, { pid: 100, mediaName: "Lo-fi beats - YouTube", playing: true }],
     ]);
-    expect(module.matchStreamsToWindow([broken], info, firefox)).toEqual([]);
+    expect(module.matchStreamsToWindow([broken], info, firefox).acting).toEqual(
+      [],
+    );
   });
 
   test("falls back to a process's only stream when no title matches, as for Discord", async () => {
@@ -160,7 +164,7 @@ describe("matching a window's audio streams", () => {
         class: "discord",
         pid: 200,
         title: "#general",
-      }),
+      }).acting,
     ).toEqual([discord]);
   });
 
@@ -178,27 +182,68 @@ describe("matching a window's audio streams", () => {
         ],
         info,
         { class: "firefox", pid: 100, title: "Inbox - Outlook" },
-      ),
+      ).acting,
     ).toEqual([]);
   });
 
-  test("gives a picture-in-picture window every video its browser is playing, because its title never says which one it shows", async () => {
-    const { module } = await loadWindowContext();
-    const playing = { id: 1, state: NEVER_REPORTED };
-    const alsoPlaying = { id: 2, state: NEVER_REPORTED };
-    const paused = { id: 3, state: NEVER_REPORTED };
+  describe("of a browser with several windows", () => {
     const info = new Map([
-      [1, { pid: 100, mediaName: "Stream A - YouTube", playing: true }],
-      [2, { pid: 100, mediaName: "Stream B - YouTube", playing: true }],
-      [3, { pid: 100, mediaName: "Old video - YouTube", playing: false }],
+      [1, { pid: 100, mediaName: "(3) Tab video - YouTube", playing: true }],
+      [2, { pid: 100, mediaName: "Popped-out video", playing: true }],
+      [3, { pid: 100, mediaName: "Another pop-out", playing: true }],
+      [4, { pid: 100, mediaName: "Paused video", playing: false }],
     ]);
-    expect(
-      module.matchStreamsToWindow([playing, alsoPlaying, paused], info, {
-        class: "firefox",
-        pid: 100,
-        title: "Picture-in-Picture",
-      }),
-    ).toEqual([playing, alsoPlaying]);
+    const streams = [1, 2, 3, 4].map((id) => ({ id, state: NEVER_REPORTED }));
+    const pip = { class: "firefox", pid: 100, title: "Picture-in-Picture" };
+    const tabWindow = "(7) Tab video - YouTube — Mozilla Firefox";
+
+    async function match(
+      window: typeof pip,
+      others: { titles: string[]; chosen: number[] },
+      chosen?: number,
+    ) {
+      const { module } = await loadWindowContext();
+      const { acting, choices } = module.matchStreamsToWindow(
+        streams,
+        info,
+        window,
+        others,
+        chosen,
+      );
+      return {
+        acting: acting.map((s) => s.id),
+        choices: choices.map((s) => s.id),
+      };
+    }
+
+    test("acts on one video for a picture-in-picture window, never on all of them, and offers the rest as choices", async () => {
+      expect(await match(pip, { titles: [tabWindow], chosen: [] })).toEqual({
+        acting: [2],
+        choices: [1, 2, 3],
+      });
+    });
+
+    test("skips a video another picture-in-picture window was already given", async () => {
+      const others = { titles: [tabWindow, pip.title], chosen: [2] };
+      expect((await match(pip, others)).acting).toEqual([3]);
+    });
+
+    test("keeps the video you chose for that window, even while it is paused", async () => {
+      const others = { titles: [tabWindow], chosen: [] };
+      expect((await match(pip, others, 1)).acting).toEqual([1]);
+      expect((await match(pip, others, 4)).acting).toEqual([4]);
+    });
+
+    test("gives a silent tab nothing even when only one video exists, because that video is in the other window", async () => {
+      const { module } = await loadWindowContext();
+      const { acting } = module.matchStreamsToWindow(
+        [streams[1]],
+        info,
+        { ...pip, title: "Inbox — Mozilla Firefox" },
+        { titles: [pip.title], chosen: [] },
+      );
+      expect(acting).toEqual([]);
+    });
   });
 
   test("ignores YouTube's unread count, because the stream keeps the count from when it started", async () => {
@@ -217,7 +262,7 @@ describe("matching a window's audio streams", () => {
         class: "firefox",
         pid: 100,
         title: "(1098) Flat Lighting - YouTube — Mozilla Firefox",
-      }),
+      }).acting,
     ).toEqual([video]);
   });
 
@@ -231,14 +276,14 @@ describe("matching a window's audio streams", () => {
         [{ id: 1, state: NEVER_REPORTED }],
         info,
         firefox,
-      ),
+      ).acting,
     ).toEqual([]);
     expect(
       module.matchStreamsToWindow(
         [{ id: 1, state: NEVER_REPORTED }],
         info,
         null,
-      ),
+      ).acting,
     ).toEqual([]);
   });
 });
