@@ -1,8 +1,15 @@
-import { cycleWindowMenu, setWindowMenuOpen } from "./window-menu";
+import {
+  cycleWindowMenu,
+  setWindowMenuOpen,
+  windowMenuOpen,
+} from "./window-menu";
 import {
   activateCursor,
   nudgeCursor,
+  setAudioScope,
   setWindowContextOpen,
+  stepWindowVolume,
+  toggleWindowMute,
 } from "./window-context";
 import { setRunnerOpen } from "./runner";
 import { setSystemMenuOpen } from "./system-menu";
@@ -30,6 +37,7 @@ type Reply = (response: string) => void;
 function closeAltHoldPeek() {
   setWindowMenuOpen(false);
   setWindowContextOpen(false);
+  setAudioScope("window");
   disableFloatingDimmer();
 }
 
@@ -37,6 +45,9 @@ const HARDWARE_VERBS: Record<string, [() => unknown, string]> = {
   "volume-up": [volumeUp, "volume-raised"],
   "volume-down": [volumeDown, "volume-lowered"],
   "volume-mute-toggle": [volumeMuteToggle, "volume-mute-toggled"],
+  "window-volume-up": [() => stepWindowVolume(1), "window-volume-raised"],
+  "window-volume-down": [() => stepWindowVolume(-1), "window-volume-lowered"],
+  "window-volume-mute-toggle": [toggleWindowMute, "window-volume-mute-toggled"],
   "mic-mute-toggle": [micMuteToggle, "mic-mute-toggled"],
   "brightness-up": [brightnessUp, "brightness-raised"],
   "brightness-down": [brightnessDown, "brightness-lowered"],
@@ -96,7 +107,21 @@ export function createRequestHandler(clock: () => number) {
         res("down");
         return;
       case "window-context-activate":
-        activateCursor();
+        activateCursor("window");
+        res("activate");
+        return;
+      case "global-audio-open":
+        setAudioScope("global");
+        setWindowContextOpen(true);
+        res("open");
+        return;
+      case "global-audio-close":
+        setAudioScope("window");
+        setWindowContextOpen(windowMenuOpen.peek());
+        res("close");
+        return;
+      case "global-audio-activate":
+        activateCursor("global");
         res("activate");
         return;
       case "runner-open":

@@ -1,5 +1,6 @@
 export const MAX_PLATE_WORKSPACES = 9;
 export const DEFAULT_LAYOUT = "dwindle";
+export const PLATE_WIDTH_PX = 146;
 
 export interface PlateCell {
   id: number;

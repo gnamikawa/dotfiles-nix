@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
 
 async function load() {
@@ -9,6 +10,24 @@ async function load() {
   const nm = (await import("./stubs/gi/NM.ts")).default;
   return { plate, bar, nm };
 }
+
+describe("the monitor plate's width", () => {
+  test("matches its stylesheet, because the window menu is placed right beside it", async () => {
+    const { plate } = await load();
+    const css = readFileSync(
+      new URL(
+        "../../assets/home/.config/ags/components/monitor-id/monitor-id.css",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const rule = css.match(/\.monitor-plate \{([^}]*)\}/)![1];
+    const minWidth = Number(rule.match(/min-width: (\d+)px/)![1]);
+    const sidePadding = Number(rule.match(/padding: \d+px (\d+)px/)![1]);
+    const border = Number(rule.match(/border: (\d+)px/)![1]);
+    expect(plate.PLATE_WIDTH_PX).toBe(minWidth + 2 * (sidePadding + border));
+  });
+});
 
 describe("the monitor plate's grid", () => {
   test("grows from one big number to 1×2, 2×2 and 3×3, so one workspace and nine never look like the same widget", async () => {

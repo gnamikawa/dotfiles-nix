@@ -73,6 +73,26 @@ describe("placing the router card", () => {
   });
 });
 
+describe("placing the global card", () => {
+  test("centres it under the bar, because it belongs to no window", async () => {
+    const { module } = await loadWindowContext();
+    expect(module.computeGlobalPlacement("DP-1", 1920, 80)).toEqual({
+      connector: "DP-1",
+      marginLeft: 790,
+      marginTop: 80,
+    });
+  });
+});
+
+describe("a window without sound", () => {
+  test("has no streams to show, so its card stays hidden", async () => {
+    const { module, hyprland } = await loadWindowContext();
+    hyprland.focusedClient = { pid: 5, title: "nvim ." };
+    expect(module.focusedStreams()).toEqual([]);
+    expect(module.focusedSound()).toBeNull();
+  });
+});
+
 describe("the router's keyboard cursor", () => {
   test("wraps any raw value into the row range, so the highlight and Alt+Return agree", async () => {
     const { module } = await loadWindowContext();

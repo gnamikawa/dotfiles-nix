@@ -1,51 +1,56 @@
 import { createBinding, createComputed, createEffect, With } from "ags";
 import { Gtk } from "ags/gtk4";
-import AstalHyprland from "gi://AstalHyprland";
+import { audio, sharedSound } from "../../common/audio";
 import { onClickRelease } from "../../common/click";
+import { bindLucideIcon } from "../../common/icons";
+import { faderFillPx, osdIconFor } from "../../common/osd";
 import {
-  audio,
-  audioStreamIndex,
+  audioScope,
   cursorIndex,
+  focusedSound,
+  focusedStreams,
   focusPulse,
-  matchStreamsToWindow,
+  routeToSpeaker,
   setCursorIndex,
-  setWindowContextOpen,
-  streamPulse,
   wrapCursor,
 } from "../../common/window-context";
 
-const hyprland = AstalHyprland.get_default();
+const SILENT = { level: 0, muted: true };
 
 export default function WindowContext() {
   const speakers = createBinding(audio, "speakers");
-  const streams = createBinding(audio, "streams");
-  const defaultSpeaker = createBinding(audio, "defaultSpeaker");
+  const globalDeviceId = createBinding(audio.defaultSpeaker, "id");
 
-  const viewThatIgnoresGeometryPolls = createComputed(() => {
-    focusPulse();
-    streamPulse();
-    const matching = matchStreamsToWindow(
-      streams() ?? [],
-      audioStreamIndex(),
-      hyprland.get_focused_client(),
-    );
-    const currentTarget =
-      matching[0]?.targetEndpoint ?? defaultSpeaker() ?? null;
+  const viewThatIgnoresVolumeAndGeometry = createComputed(() => {
+    const scope = audioScope();
+    const windowDevice = focusedStreams()[0]?.targetEndpoint ?? null;
+    const globalId = globalDeviceId();
     return {
+      scope,
       speakers: speakers() ?? [],
-      matching,
-      currentTargetId: currentTarget?.id ?? -1,
+      currentDeviceId:
+        scope === "global" ? globalId : (windowDevice?.id ?? globalId),
     };
   });
 
+  const sound = createComputed(
+    () =>
+      (audioScope() === "global" ? sharedSound() : focusedSound()) ?? SILENT,
+  );
+  const percent = createComputed(() => Math.round(sound().level * 100));
+  const soundIcon = createComputed(() =>
+    osdIconFor({ kind: "volume", on: !sound().muted }),
+  );
+
   createEffect(() => {
     focusPulse();
+    audioScope();
     setCursorIndex(0);
   });
 
   let card: Gtk.Widget | null = null;
   createEffect(() => {
-    void viewThatIgnoresGeometryPolls();
+    void viewThatIgnoresVolumeAndGeometry();
     if (!card) return;
     card.set_size_request(-1, -1);
     const win = card.get_root();
@@ -56,67 +61,54 @@ export default function WindowContext() {
   });
 
   return (
-    <box class="window-context-card" $={(self) => (card = self)}>
-      <With value={viewThatIgnoresGeometryPolls}>
-        {(d) => {
-          if (d.speakers.length === 0) {
-            return (
-              <box class="window-context-empty">
-                <label label="No audio outputs" xalign={0} hexpand />
-              </box>
-            );
-          }
-          if (d.matching.length === 0) {
-            return (
-              <box
-                class="window-context-empty"
-                orientation={Gtk.Orientation.VERTICAL}
-                spacing={2}
-              >
-                <label
-                  class="window-context-empty-title"
-                  label="This window makes no sound"
-                  xalign={0}
-                  hexpand
-                />
-                <label
-                  class="window-context-empty-hint"
-                  label="Focus a window with audio to route it"
-                  xalign={0}
-                  hexpand
-                />
-              </box>
-            );
-          }
-          return (
+    <box
+      class="window-context-card"
+      orientation={Gtk.Orientation.VERTICAL}
+      $={(self) => (card = self)}
+    >
+      <box class="window-context-header" spacing={8}>
+        <label
+          class="window-context-header-label"
+          label={audioScope((s) =>
+            s === "global" ? "All windows" : "This window",
+          )}
+          xalign={0}
+          hexpand
+        />
+        <image
+          class="window-context-sound-icon"
+          pixelSize={16}
+          $={(self) => bindLucideIcon(self, soundIcon)}
+        />
+        <box class="window-context-fader-track" valign={Gtk.Align.CENTER}>
+          <box
+            class={sound(
+              (s) => `window-context-fader-fill ${s.muted ? "muted" : ""}`,
+            )}
+            widthRequest={percent(faderFillPx)}
+          />
+        </box>
+        <label
+          class="window-context-percent"
+          label={percent((p) => `${p}%`)}
+          xalign={1}
+        />
+      </box>
+      <With value={viewThatIgnoresVolumeAndGeometry}>
+        {(d) =>
+          d.speakers.length === 0 ? (
+            <box class="window-context-empty">
+              <label label="No audio outputs" xalign={0} hexpand />
+            </box>
+          ) : (
             <box orientation={Gtk.Orientation.VERTICAL} spacing={0}>
-              <box class="window-context-header">
-                <label
-                  class="window-context-header-label"
-                  label="Route this window"
-                  xalign={0}
-                  hexpand
-                />
-                <label
-                  class="window-context-header-count"
-                  label={`${d.matching.length} stream${
-                    d.matching.length === 1 ? "" : "s"
-                  }`}
-                  xalign={1}
-                />
-              </box>
               {d.speakers.map((sp, i) => (
                 <box
                   class={`window-context-row ${
-                    sp.id === d.currentTargetId ? "current" : ""
+                    sp.id === d.currentDeviceId ? "current" : ""
                   }`}
                   $={(self) => {
-                    onClickRelease(self, () => {
-                      for (const stream of d.matching) {
-                        stream.set_target_endpoint(sp);
-                      }
-                      setWindowContextOpen(false);
-                    });
+                    onClickRelease(self, () => routeToSpeaker(sp, d.scope));
                     createEffect(() => {
                       const idx = wrapCursor(cursorIndex(), d.speakers.length);
                       const ctx = self.get_style_context();
@@ -143,13 +135,13 @@ export default function WindowContext() {
                     class="window-context-check"
                     iconName="object-select-symbolic"
                     pixelSize={14}
-                    visible={sp.id === d.currentTargetId}
+                    visible={sp.id === d.currentDeviceId}
                   />
                 </box>
               ))}
             </box>
-          );
-        }}
+          )
+        }
       </With>
     </box>
   );

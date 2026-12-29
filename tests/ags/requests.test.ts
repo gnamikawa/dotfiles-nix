@@ -58,6 +58,12 @@ describe("ags requests", () => {
       "window-context-cursor-up",
       "window-context-cursor-down",
       "window-context-activate",
+      "window-volume-up",
+      "window-volume-down",
+      "window-volume-mute-toggle",
+      "global-audio-open",
+      "global-audio-close",
+      "global-audio-activate",
       "runner-open",
       "runner-close",
       "system-menu-open",
@@ -123,6 +129,33 @@ describe("holding Alt", () => {
     send("window-menu-open");
     advance(400);
     expect(send("window-menu-open")).toEqual(["open"]);
+  });
+});
+
+describe("adding Ctrl to a held Alt", () => {
+  test("switches the audio card to every window, and releasing Ctrl switches it back", async () => {
+    const { send, windowContext } = await loadRequests();
+    send("window-menu-open");
+    send("global-audio-open");
+    expect(windowContext.audioScope()).toBe("global");
+    send("global-audio-close");
+    expect(windowContext.audioScope()).toBe("window");
+    expect(windowContext.windowContextOpen()).toBe(true);
+  });
+
+  test("leaves nothing open when Ctrl went down first and comes up first, because the Alt-hold peek never opened", async () => {
+    const { send, windowContext } = await loadRequests();
+    send("global-audio-open");
+    expect(windowContext.windowContextOpen()).toBe(true);
+    send("global-audio-close");
+    expect(windowContext.windowContextOpen()).toBe(false);
+  });
+
+  test("is forgotten when Alt is released, so the next peek starts with the window", async () => {
+    const { send, windowContext } = await loadRequests();
+    send("global-audio-open");
+    send("window-menu-close");
+    expect(windowContext.audioScope()).toBe("window");
   });
 });
 

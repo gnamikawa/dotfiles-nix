@@ -1,6 +1,7 @@
 import Gio from "gi://Gio?version=2.0";
 import NM from "gi://NM";
 import AstalBluetooth from "gi://AstalBluetooth";
+import { type Sound, stepGlobalVolume, toggleGlobalMute } from "./audio";
 import { showOsd } from "./osd";
 
 const nmClient = NM.Client.new(null);
@@ -31,44 +32,20 @@ function runWithoutShell(argv: string[]): Promise<string> {
   });
 }
 
-function parseWpctlVolume(line: string): { level: number; on: boolean } {
-  const match = line.match(/([\d.]+)/);
-  const level = match ? Math.round(parseFloat(match[1]) * 100) : 0;
-  return { level, on: !line.includes("MUTED") };
+function showVolumeOsd({ level, muted }: Sound): void {
+  showOsd({ kind: "volume", level: Math.round(level * 100), on: !muted });
 }
 
-async function showVolumeOsd(endpoint: string): Promise<void> {
-  const { level, on } = parseWpctlVolume(
-    await runWithoutShell(["wpctl", "get-volume", endpoint]),
-  );
-  showOsd({ kind: "volume", level, on });
+export function volumeUp(): void {
+  showVolumeOsd(stepGlobalVolume(1));
 }
 
-export async function volumeUp(): Promise<void> {
-  await runWithoutShell([
-    "wpctl",
-    "set-volume",
-    "--limit",
-    "1.0",
-    "@DEFAULT_AUDIO_SINK@",
-    "5%+",
-  ]);
-  await showVolumeOsd("@DEFAULT_AUDIO_SINK@");
+export function volumeDown(): void {
+  showVolumeOsd(stepGlobalVolume(-1));
 }
 
-export async function volumeDown(): Promise<void> {
-  await runWithoutShell(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]);
-  await showVolumeOsd("@DEFAULT_AUDIO_SINK@");
-}
-
-export async function volumeMuteToggle(): Promise<void> {
-  await runWithoutShell([
-    "wpctl",
-    "set-mute",
-    "@DEFAULT_AUDIO_SINK@",
-    "toggle",
-  ]);
-  await showVolumeOsd("@DEFAULT_AUDIO_SINK@");
+export function volumeMuteToggle(): void {
+  showVolumeOsd(toggleGlobalMute());
 }
 
 export async function micMuteToggle(): Promise<void> {

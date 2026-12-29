@@ -1,9 +1,18 @@
-import { createExternal, createState } from "ags";
+import { createComputed, createExternal, createState } from "ags";
 import Gio from "gi://Gio?version=2.0";
 import GLib from "gi://GLib?version=2.0";
 import AstalHyprland from "gi://AstalHyprland";
 import AstalWp from "gi://AstalWp";
 
+import {
+  audio,
+  type Direction,
+  makeGlobalDevice,
+  type Sound,
+  soundOf,
+  stepVolumeOf,
+  toggleMuteOf,
+} from "./audio";
 import {
   createEventCoordinator,
   subscribeWindowEvents,
@@ -33,13 +42,17 @@ const [state, set] = createState(false);
 export const windowContextOpen = state;
 export const setWindowContextOpen = set;
 
+export type AudioScope = "window" | "global";
+const [scope, setScope] = createState<AudioScope>("window");
+export const audioScope = scope;
+export const setAudioScope = setScope;
+
 const [cursor, setCursor] = createState(0);
 export const cursorIndex = cursor;
 export const setCursorIndex = setCursor;
 export const nudgeCursor = (delta: number) => setCursor((v) => v + delta);
 
 const hyprland = AstalHyprland.get_default();
-export const audio = AstalWp.get_default().audio;
 const windowEvents = {
   subscribeFocusedClient: (callback: () => void) => {
     const id = hyprland.connect("notify::focused-client", callback);
@@ -62,40 +75,48 @@ export const focusPulse = createExternal(0, (set) => {
   };
 });
 
-export const streamPulse = createExternal(0, (set) => {
-  let tick = 0;
-  const bump = () => set(++tick);
-  const perStream = new Map<AstalWp.Stream, number[]>();
+function createStreamPulse(signals: string[]) {
+  return createExternal(0, (set) => {
+    let tick = 0;
+    const bump = () => set(++tick);
+    const perStream = new Map<AstalWp.Stream, number[]>();
 
-  function subscribe(stream: AstalWp.Stream) {
-    if (perStream.has(stream)) return;
-    perStream.set(stream, [
-      stream.connect("notify::state", bump),
-      stream.connect("notify::target-endpoint", bump),
-    ]);
-  }
-  function unsubscribe(stream: AstalWp.Stream) {
-    const ids = perStream.get(stream);
-    if (!ids) return;
-    for (const id of ids) stream.disconnect(id);
-    perStream.delete(stream);
-  }
-  function reconcileWithLiveStreams() {
-    const live = new Set(audio.streams ?? []);
-    for (const s of perStream.keys()) if (!live.has(s)) unsubscribe(s);
-    for (const s of live) subscribe(s);
-    bump();
-  }
+    function subscribe(stream: AstalWp.Stream) {
+      if (perStream.has(stream)) return;
+      perStream.set(
+        stream,
+        signals.map((signal) => stream.connect(signal, bump)),
+      );
+    }
+    function unsubscribe(stream: AstalWp.Stream) {
+      const ids = perStream.get(stream);
+      if (!ids) return;
+      for (const id of ids) stream.disconnect(id);
+      perStream.delete(stream);
+    }
+    function reconcileWithLiveStreams() {
+      const live = new Set(audio.streams ?? []);
+      for (const s of perStream.keys()) if (!live.has(s)) unsubscribe(s);
+      for (const s of live) subscribe(s);
+      bump();
+    }
 
-  reconcileWithLiveStreams();
-  const h1 = audio.connect("stream-added", reconcileWithLiveStreams);
-  const h2 = audio.connect("stream-removed", reconcileWithLiveStreams);
-  return () => {
-    audio.disconnect(h1);
-    audio.disconnect(h2);
-    for (const s of [...perStream.keys()]) unsubscribe(s);
-  };
-});
+    reconcileWithLiveStreams();
+    const h1 = audio.connect("stream-added", reconcileWithLiveStreams);
+    const h2 = audio.connect("stream-removed", reconcileWithLiveStreams);
+    return () => {
+      audio.disconnect(h1);
+      audio.disconnect(h2);
+      for (const s of [...perStream.keys()]) unsubscribe(s);
+    };
+  });
+}
+
+const streamPulse = createStreamPulse([
+  "notify::state",
+  "notify::target-endpoint",
+]);
+const streamSoundPulse = createStreamPulse(["notify::volume", "notify::mute"]);
 
 export type Geom = {
   pid: number;
@@ -234,6 +255,15 @@ export function computePlacement(g: Geom | null): WindowContextPlacement {
   return { connector: g.connector, marginLeft, marginTop };
 }
 
+export function computeGlobalPlacement(
+  connector: string | null,
+  monitorWidth: number,
+  marginTop: number,
+): WindowContextPlacement {
+  const marginLeft = Math.round((monitorWidth - MENU_WIDTH_HINT) / 2);
+  return { connector, marginLeft, marginTop };
+}
+
 export type StreamInfo = { pid: number; mediaName: string };
 
 type StreamShape = { id: number; state: number };
@@ -271,14 +301,32 @@ export function wrapCursor(raw: number, length: number): number {
   return ((raw % length) + length) % length;
 }
 
-export function activateCursor(): void {
-  const speakerList = audio.speakers ?? [];
-  const sp = speakerList[wrapCursor(cursor.peek(), speakerList.length)];
-  if (!sp) return;
-  for (const stream of focusedMatchingStreams()) {
-    stream.set_target_endpoint(sp);
+export function routeToSpeaker(
+  speaker: AstalWp.Endpoint,
+  target: AudioScope,
+): void {
+  if (target === "global") {
+    makeGlobalDevice(speaker);
+  } else {
+    for (const stream of focusedMatchingStreams()) {
+      stream.set_target_endpoint(speaker);
+    }
   }
   set(false);
+}
+
+export function activateCursor(target: AudioScope): void {
+  const speakerList = audio.speakers ?? [];
+  const sp = speakerList[wrapCursor(cursor.peek(), speakerList.length)];
+  if (sp) routeToSpeaker(sp, target);
+}
+
+export function stepWindowVolume(direction: Direction): void {
+  stepVolumeOf(focusedMatchingStreams(), direction);
+}
+
+export function toggleWindowMute(): void {
+  toggleMuteOf(focusedMatchingStreams());
 }
 
 export function parsePwDumpStreams(
@@ -361,3 +409,19 @@ export const audioStreamIndex = createExternal(
     };
   },
 );
+
+export const focusedStreams = createComputed(() => {
+  focusPulse();
+  streamPulse();
+  return matchStreamsToWindow(
+    audio.streams ?? [],
+    audioStreamIndex(),
+    hyprland.get_focused_client(),
+  );
+});
+
+export const focusedSound = createComputed((): Sound | null => {
+  streamSoundPulse();
+  const [first] = focusedStreams();
+  return first ? soundOf(first) : null;
+});

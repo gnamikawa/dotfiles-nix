@@ -26,33 +26,24 @@ async function loadHardware(commandOutput: Record<string, string> = {}) {
 }
 
 describe("volume keys", () => {
-  test("raise the volume by 5% capped at 100%, then show the level wpctl reports", async () => {
-    const { hardware, osd, commands } = await loadHardware({
-      "wpctl get-volume @DEFAULT_AUDIO_SINK@": "Volume: 0.45",
-    });
-    await hardware.volumeUp();
-    expect(commands()[0]).toEqual([
-      "wpctl",
-      "set-volume",
-      "--limit",
-      "1.0",
-      "@DEFAULT_AUDIO_SINK@",
-      "5%+",
-    ]);
+  async function loadAtLevel(volume: number) {
+    const loaded = await loadHardware();
+    const wp = await import("./stubs/gi/AstalWp.ts");
+    wp.fakeAudio.defaultSpeaker.volume = volume;
+    return loaded;
+  }
+
+  test("step the shared volume by 5% and show the new level", async () => {
+    const { hardware, osd } = await loadAtLevel(0.4);
+    hardware.volumeUp();
     expect(osd.osdContent()).toEqual({ kind: "volume", level: 45, on: true });
+    hardware.volumeDown();
+    expect(osd.osdContent()).toEqual({ kind: "volume", level: 40, on: true });
   });
 
-  test("run wpctl directly, never through a shell, so nothing needs escaping", async () => {
-    const { hardware, commands } = await loadHardware();
-    await hardware.volumeDown();
-    expect(commands().every((argv) => argv[0] === "wpctl")).toBe(true);
-  });
-
-  test("show a muted sink as off", async () => {
-    const { hardware, osd } = await loadHardware({
-      "wpctl get-volume @DEFAULT_AUDIO_SINK@": "Volume: 0.30 [MUTED]",
-    });
-    await hardware.volumeMuteToggle();
+  test("show muted as off", async () => {
+    const { hardware, osd } = await loadAtLevel(0.3);
+    hardware.volumeMuteToggle();
     expect(osd.osdContent()).toEqual({ kind: "volume", level: 30, on: false });
   });
 

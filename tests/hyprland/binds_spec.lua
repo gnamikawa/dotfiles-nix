@@ -17,20 +17,60 @@ describe("the Alt-hold window menu", function()
 
 	it("lets the Alt keypress through to the focused window, because kitty's Alt-drag needs to see it", function()
 		assert.is_true(hl.bindFor(recorded, "Alt_L").options.non_consuming)
-		assert.is_true(hl.bindFor(recorded, "Alt_R").options.non_consuming)
 	end)
 
 	it("closes on release with ALT in the pattern, because Alt is still held when the release is reported", function()
-		for _, keys in ipairs({ "ALT + Alt_L", "ALT + Alt_R" }) do
-			local bind = hl.bindFor(recorded, keys)
-			assert.is_true(bind.options.release)
-			assert.matches("window%-menu%-close", hl.commandOf(bind))
-		end
+		local bind = hl.bindFor(recorded, "ALT + Alt_L")
+		assert.is_true(bind.options.release)
+		assert.matches("window%-menu%-close", hl.commandOf(bind))
 	end)
 
 	it("cycles in the overlay's own order through AGS, because the layout tree's order differs", function()
 		assert.matches("window%-menu%-next", hl.commandOf(hl.bindFor(recorded, "ALT + TAB")))
 		assert.matches("window%-menu%-prev", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + TAB")))
+	end)
+end)
+
+describe("the right Alt key", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+	local press = hl.bindFor(recorded, "Alt_R")
+	local submap = press.action.args[1]
+	local release = hl.bindFor(recorded, "Alt_R", submap)
+
+	it("turns every desktop bind off while held, so an app's own Alt shortcuts reach the app", function()
+		assert.are.equal("submap", press.action.dispatcher)
+		for _, bind in ipairs(recorded.binds) do
+			if bind.submap == submap then
+				assert.are.equal("Alt_R", bind.keys)
+			end
+		end
+	end)
+
+	it("still reaches the app itself, because the app needs to see Alt go down", function()
+		assert.is_true(press.options.non_consuming)
+		assert.is_true(release.options.non_consuming)
+	end)
+
+	it("gives the binds back on release whatever else is held, so they can never stay off", function()
+		assert.are.same({ dispatcher = "submap", args = { "reset" } }, release.action)
+		for _, option in ipairs({ "release", "ignore_mods", "transparent", "locked", "dont_inhibit" }) do
+			assert.is_true(release.options[option], option)
+		end
+	end)
+
+	it(
+		"releases through a universal bind, because Hyprland matches a release against the submap at the press",
+		function()
+			assert.is_true(release.options.submap_universal)
+		end
+	)
+
+	it("never opens an overlay, because only the left Alt does", function()
+		for _, bind in ipairs(recorded.binds) do
+			if bind.keys:match("Alt_R$") then
+				assert.are.equal("submap", bind.action.dispatcher)
+			end
+		end
 	end)
 end)
 
@@ -40,7 +80,7 @@ describe("the Alt+Shift system menu", function()
 	it(
 		"opens whichever of Alt and Shift is pressed first, because the pressed key is not yet in the modifier mask",
 		function()
-			for _, keys in ipairs({ "ALT + Shift_L", "ALT + Shift_R", "SHIFT + Alt_L", "SHIFT + Alt_R" }) do
+			for _, keys in ipairs({ "ALT + Shift_L", "ALT + Shift_R", "SHIFT + Alt_L" }) do
 				assert.matches("system%-menu%-open", hl.commandOf(hl.bindFor(recorded, keys)))
 			end
 		end
@@ -53,7 +93,6 @@ describe("the Alt+Shift system menu", function()
 
 	it("closes entirely when Alt is released", function()
 		assert.matches("system%-menu%-close", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + Alt_L")))
-		assert.matches("system%-menu%-close", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + Alt_R")))
 	end)
 
 	it("binds every chord the menu shows, in the menu's order, because the menu is only a legend", function()
@@ -86,6 +125,63 @@ describe("audio keys", function()
 	it("only ask AGS, which owns the volume change and the OSD", function()
 		for _, keys in ipairs({ "XF86AudioRaiseVolume", "XF86AudioLowerVolume", "XF86AudioMute" }) do
 			assert.matches("^ags request ", hl.commandOf(hl.bindFor(recorded, keys)))
+		end
+	end)
+end)
+
+describe("Alt+Ctrl", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	local function verb(keys)
+		return hl.commandOf(hl.bindFor(recorded, keys)):match("^ags request (%S+)")
+	end
+
+	it("widens an audio key from this window to every window", function()
+		assert.are.equal("window-volume-up", verb("ALT + EQUAL"))
+		assert.are.equal("volume-up", verb("ALT + CTRL + EQUAL"))
+		assert.are.equal("window-volume-down", verb("ALT + MINUS"))
+		assert.are.equal("volume-down", verb("ALT + CTRL + MINUS"))
+		assert.are.equal("window-volume-mute-toggle", verb("ALT + M"))
+		assert.are.equal("volume-mute-toggle", verb("ALT + CTRL + M"))
+		assert.are.equal("window-context-activate", verb("ALT + RETURN"))
+		assert.are.equal("global-audio-activate", verb("ALT + CTRL + RETURN"))
+	end)
+
+	it("shows the global card whichever key goes down first", function()
+		for _, keys in ipairs({ "ALT + Control_L", "ALT + Control_R", "CTRL + Alt_L" }) do
+			assert.are.equal("global-audio-open", verb(keys))
+			assert.is_true(hl.bindFor(recorded, keys).options.non_consuming)
+		end
+	end)
+
+	it("returns to the window's card when Ctrl is released and closes when Alt is", function()
+		assert.are.equal("global-audio-close", verb("ALT + CTRL + Control_L"))
+		assert.are.equal("global-audio-close", verb("ALT + CTRL + Control_R"))
+		assert.are.equal("window-menu-close", verb("ALT + CTRL + Alt_L"))
+		assert.are.equal("window-menu-close", verb("ALT + CTRL + SHIFT + Alt_L"))
+	end)
+end)
+
+describe("shared binds", function()
+	local shared = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	it("exist on every host, because a host may add keys its keyboard has but never lose a common one", function()
+		for _, home in ipairs({ "HYPR_HOME_GEN_DPC", "HYPR_HOME_GEN_LPC" }) do
+			local host = hl.loadFromHomeIn(home)
+			for _, bind in ipairs(shared.binds) do
+				assert.is_not_nil(hl.bindFor(host, bind.keys, bind.submap))
+			end
+		end
+	end)
+
+	it("are never bound twice in one place, because both would run", function()
+		for _, home in ipairs({ "HYPR_HOME_GEN_DPC", "HYPR_HOME_GEN_LPC" }) do
+			local seen = {}
+			for _, bind in ipairs(hl.loadFromHomeIn(home).binds) do
+				local id = bind.keys .. " in " .. (bind.submap or "the default map")
+				assert.is_nil(seen[id], id)
+				seen[id] = true
+			end
 		end
 	end)
 end)

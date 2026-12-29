@@ -12,9 +12,13 @@ import SystemMenu from "../components/system-menu/SystemMenu";
 import MonitorId from "../components/monitor-id/MonitorId";
 import Osd from "../components/osd/Osd";
 import { findPrimaryMonitor } from "../common/monitors";
+import { PLATE_WIDTH_PX } from "../common/monitor-plate";
 import { windowMenuOpen } from "../common/window-menu";
 import {
+  audioScope,
+  computeGlobalPlacement,
   computePlacement,
+  focusedStreams,
   liveGeom,
   windowContextOpen,
 } from "../common/window-context";
@@ -28,6 +32,7 @@ const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
 
 const MARGIN_CLEARING_THE_BAR = 80;
 const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
+const GAP_BESIDE_THE_PLATE = 12;
 
 function openOnFocusedMonitorOnly(open: Accessor<boolean>, connector: string) {
   return createComputed(
@@ -64,7 +69,7 @@ function BarSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   let window: Astal.Window;
   const connector = gdkmonitor.connector;
-  const { TOP } = Astal.WindowAnchor;
+  const { BOTTOM, LEFT } = Astal.WindowAnchor;
 
   onCleanup(() => window.destroy());
 
@@ -77,8 +82,13 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       name={`window-menu-${connector}`}
       gdkmonitor={gdkmonitor}
       exclusivity={Astal.Exclusivity.IGNORE}
-      anchor={TOP}
-      marginTop={MARGIN_CLEARING_THE_BAR}
+      anchor={BOTTOM | LEFT}
+      marginBottom={HUD_CORNER_MARGIN_OFF_THE_TILE_GAP}
+      marginLeft={
+        HUD_CORNER_MARGIN_OFF_THE_TILE_GAP +
+        PLATE_WIDTH_PX +
+        GAP_BESIDE_THE_PLATE
+      }
       application={app}
     >
       <WindowMenu />
@@ -95,12 +105,21 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
   onCleanup(() => window.destroy());
 
-  const placement = liveGeom((g) => computePlacement(g));
-  const openOnFocusedClientsMonitor = createComputed(() => {
-    if (!windowContextOpen()) return false;
-    const g = liveGeom();
-    if (!g) return false;
-    return g.connector === connector;
+  const placement = createComputed(() => {
+    const windowPlacement = computePlacement(liveGeom());
+    return audioScope() === "global"
+      ? computeGlobalPlacement(
+          focusedWorkspace()?.monitor?.name ?? null,
+          gdkmonitor.geometry.width,
+          MARGIN_CLEARING_THE_BAR,
+        )
+      : windowPlacement;
+  });
+  const openWhereItsAudioIs = createComputed(() => {
+    const hasAudio = audioScope() === "global" || focusedStreams().length > 0;
+    return (
+      windowContextOpen() && hasAudio && placement().connector === connector
+    );
   });
   const marginTop = placement((p) => p.marginTop);
   const marginLeft = placement((p) => p.marginLeft);
@@ -108,7 +127,7 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   return connector ? (
     <window
       $={(self) => (window = self)}
-      visible={openOnFocusedClientsMonitor}
+      visible={openWhereItsAudioIs}
       class="window-context-window"
       namespace="ags-window-context"
       name={`window-context-${connector}`}

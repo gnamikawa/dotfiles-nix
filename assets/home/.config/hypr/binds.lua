@@ -12,7 +12,6 @@ hl.bind(win .. " + SPACE", hl.dsp.exec_cmd("fcitx5-remote -t"))
 hl.bind(mod .. " + Shift_L", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
 hl.bind(mod .. " + Shift_R", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
 hl.bind("SHIFT + Alt_L", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
-hl.bind("SHIFT + Alt_R", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
 hl.bind(
 	mod .. " + SHIFT + Shift_L",
 	hl.dsp.exec_cmd("ags request window-menu-open >/dev/null"),
@@ -25,11 +24,6 @@ hl.bind(
 )
 hl.bind(
 	mod .. " + SHIFT + Alt_L",
-	hl.dsp.exec_cmd("ags request system-menu-close >/dev/null"),
-	{ release = true, transparent = true }
-)
-hl.bind(
-	mod .. " + SHIFT + Alt_R",
 	hl.dsp.exec_cmd("ags request system-menu-close >/dev/null"),
 	{ release = true, transparent = true }
 )
@@ -65,6 +59,31 @@ hl.bind(
 	{ locked = true, repeating = true }
 )
 
+local everyWindow = mod .. " + CTRL"
+
+local function bindAudio(keys, verb, options)
+	hl.bind(keys, hl.dsp.exec_cmd("ags request " .. verb .. " >/dev/null"), options)
+end
+
+bindAudio(mod .. " + EQUAL", "window-volume-up", { repeating = true })
+bindAudio(mod .. " + MINUS", "window-volume-down", { repeating = true })
+bindAudio(mod .. " + M", "window-volume-mute-toggle")
+bindAudio(mod .. " + XF86AudioRaiseVolume", "window-volume-up", { repeating = true })
+bindAudio(mod .. " + XF86AudioLowerVolume", "window-volume-down", { repeating = true })
+bindAudio(mod .. " + XF86AudioMute", "window-volume-mute-toggle")
+
+bindAudio(everyWindow .. " + EQUAL", "volume-up", { repeating = true })
+bindAudio(everyWindow .. " + MINUS", "volume-down", { repeating = true })
+bindAudio(everyWindow .. " + M", "volume-mute-toggle")
+
+for _, ctrlKey in ipairs({ "Control_L", "Control_R" }) do
+	bindAudio(mod .. " + " .. ctrlKey, "global-audio-open", { non_consuming = true })
+	bindAudio(everyWindow .. " + " .. ctrlKey, "global-audio-close", { release = true, transparent = true })
+end
+bindAudio("CTRL + Alt_L", "global-audio-open", { non_consuming = true })
+bindAudio(everyWindow .. " + Alt_L", "window-menu-close", { release = true, transparent = true })
+bindAudio(everyWindow .. " + SHIFT + Alt_L", "window-menu-close", { release = true, transparent = true })
+
 local workspaceLayouts = {}
 local function toggleWorkspaceLayout()
 	local ws = hl.get_active_workspace()
@@ -88,21 +107,32 @@ hl.bind(mod .. " + TAB", hl.dsp.exec_cmd("ags request window-menu-next >/dev/nul
 hl.bind(mod .. " + SHIFT + TAB", hl.dsp.exec_cmd("ags request window-menu-prev"))
 
 hl.bind("Alt_L", hl.dsp.exec_cmd("ags request window-menu-open >/dev/null"), { non_consuming = true })
-hl.bind("Alt_R", hl.dsp.exec_cmd("ags request window-menu-open >/dev/null"), { non_consuming = true })
 hl.bind(
 	mod .. " + Alt_L",
 	hl.dsp.exec_cmd("ags request window-menu-close >/dev/null"),
 	{ release = true, transparent = true }
 )
-hl.bind(
-	mod .. " + Alt_R",
-	hl.dsp.exec_cmd("ags request window-menu-close >/dev/null"),
-	{ release = true, transparent = true }
-)
 
-hl.bind(mod .. " + UP", hl.dsp.exec_cmd("ags request window-context-cursor-up"))
-hl.bind(mod .. " + DOWN", hl.dsp.exec_cmd("ags request window-context-cursor-down"))
-hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("ags request window-context-activate"))
+local rightAltBelongsToApps = "right-alt-belongs-to-apps"
+hl.bind("Alt_R", hl.dsp.submap(rightAltBelongsToApps), { non_consuming = true, ignore_mods = true })
+hl.define_submap(rightAltBelongsToApps, function()
+	hl.bind("Alt_R", hl.dsp.submap("reset"), {
+		release = true,
+		non_consuming = true,
+		transparent = true,
+		ignore_mods = true,
+		submap_universal = true,
+		locked = true,
+		dont_inhibit = true,
+	})
+end)
+
+for _, scope in ipairs({ mod, everyWindow }) do
+	bindAudio(scope .. " + UP", "window-context-cursor-up")
+	bindAudio(scope .. " + DOWN", "window-context-cursor-down")
+end
+bindAudio(mod .. " + RETURN", "window-context-activate")
+bindAudio(everyWindow .. " + RETURN", "global-audio-activate")
 
 hl.bind(mod .. " + SHIFT + H", hl.dsp.window.move({ direction = "l" }))
 hl.bind(mod .. " + SHIFT + J", hl.dsp.window.move({ direction = "d" }))
