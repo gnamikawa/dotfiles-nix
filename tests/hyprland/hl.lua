@@ -35,8 +35,10 @@ function stub.install(fakes)
 		devices = {},
 		env = {},
 		commands = {},
+		dispatched = {},
 		handlers = {},
 	}
+	local currentSubmap
 
 	local function append(list, entry)
 		table.insert(list, entry)
@@ -47,7 +49,18 @@ function stub.install(fakes)
 	_G.hl = {
 		dsp = dispatcherPath(nil),
 		bind = function(keys, action, options)
-			return append(recorded.binds, { keys = keys, action = action, options = options or {} })
+			return append(
+				recorded.binds,
+				{ keys = keys, action = action, options = options or {}, submap = currentSubmap }
+			)
+		end,
+		define_submap = function(name, defineBinds)
+			currentSubmap = name
+			defineBinds()
+			currentSubmap = nil
+		end,
+		dispatch = function(action)
+			table.insert(recorded.dispatched, action)
 		end,
 		config = function(values)
 			mergeInto(recorded.config, values)
@@ -111,9 +124,9 @@ function stub.loadFromHomeIn(homeVariable, fakes)
 	return recorded
 end
 
-function stub.bindFor(recorded, keys)
+function stub.bindFor(recorded, keys, submap)
 	for _, bind in ipairs(recorded.binds) do
-		if bind.keys == keys then
+		if bind.keys == keys and bind.submap == submap then
 			return bind
 		end
 	end

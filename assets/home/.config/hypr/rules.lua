@@ -27,7 +27,28 @@ hl.window_rule({
 hl.window_rule({ match = { class = "^clipstudiopaint\\.exe$", title = ".+" }, center = true })
 hl.window_rule({ match = { class = "^clipstudiopaint\\.exe$", title = "^$" }, no_initial_focus = true })
 
+local function isMiddleOf(monitor, x, y)
+	return math.abs(x - monitor.width / monitor.scale / 2) <= 2
+		and math.abs(y - monitor.height / monitor.scale / 2) <= 2
+end
+
+local function recentreIfCentredForAnotherMonitor(window)
+	local shownOn = window.monitor
+	if not (window.xwayland and window.floating and shownOn) then
+		return
+	end
+	local x = window.at.x + window.size.x / 2 - shownOn.x
+	local y = window.at.y + window.size.y / 2 - shownOn.y
+	for _, monitor in ipairs(hl.get_monitors()) do
+		if monitor.name ~= shownOn.name and isMiddleOf(monitor, x, y) then
+			hl.dispatch(hl.dsp.window.center({ window = window }))
+			return
+		end
+	end
+end
+hl.on("window.open", recentreIfCentredForAnotherMonitor)
+
 hl.layer_rule({ match = { namespace = "^ags-bar$" }, no_anim = true })
-hl.layer_rule({ match = { namespace = "^ags-window-menu$" }, animation = "slide" })
+hl.layer_rule({ match = { namespace = "^ags-window-menu$" }, animation = "fade" })
 hl.layer_rule({ match = { namespace = "^ags-runner$" }, animation = "slide" })
 hl.layer_rule({ match = { namespace = "^ags-ws-viz$" }, animation = "fade" })

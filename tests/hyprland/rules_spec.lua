@@ -81,6 +81,50 @@ describe("Clip Studio Paint dialogs", function()
 	)
 end)
 
+describe("an X11 splash screen or dialog", function()
+	local tv = { name = "DP-2", x = -2560, y = -360, width = 2560, height = 1440, scale = 1 }
+	local desk = { name = "DP-4", x = 0, y = 0, width = 1920, height = 1080, scale = 1 }
+
+	local function centredAfterOpening(overrides)
+		local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC", { monitors = { tv, desk } })
+		local window = {
+			xwayland = true,
+			floating = true,
+			monitor = desk,
+			at = { x = 725, y = 475 },
+			size = { x = 1110, y = 490 },
+		}
+		for key, value in pairs(overrides or {}) do
+			window[key] = value
+		end
+		hl.emit(recorded, "window.open", window)
+		local action = recorded.dispatched[1]
+		return action ~= nil and action.dispatcher == "window.center" and action.args[1].window == window
+	end
+
+	it(
+		"is re-centred when it sits at the middle of another monitor's size, because X11 apps such as Resolve and Steam measure the wrong monitor",
+		function()
+			assert.is_true(centredAfterOpening())
+			assert.is_true(centredAfterOpening({ at = { x = 958, y = 591 }, size = { x = 643, y = 258 } }))
+		end
+	)
+
+	it("stays put anywhere else, so menus, tooltips and notifications open where the app asked", function()
+		assert.is_false(centredAfterOpening({ at = { x = 21, y = 79 }, size = { x = 316, y = 131 } }))
+		assert.is_false(centredAfterOpening({ at = { x = 2277, y = 1510 }, size = { x = 283, y = 70 } }))
+	end)
+
+	it("stays put when it is already centred on its own monitor", function()
+		assert.is_false(centredAfterOpening({ monitor = tv, at = { x = -1835, y = 115 } }))
+	end)
+
+	it("is left alone when tiled or native Wayland, which Hyprland places itself", function()
+		assert.is_false(centredAfterOpening({ floating = false }))
+		assert.is_false(centredAfterOpening({ xwayland = false }))
+	end)
+end)
+
 describe("AGS layer surfaces", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 
@@ -88,9 +132,12 @@ describe("AGS layer surfaces", function()
 		assert.is_true(layerRuleFor(recorded, "ags-bar").no_anim)
 	end)
 
-	it("slide the window menu and runner, because they are drawers pulled from behind the bar", function()
-		assert.are.equal("slide", layerRuleFor(recorded, "ags-window-menu").animation)
+	it("slide the runner, because it is a drawer pulled from behind the bar", function()
 		assert.are.equal("slide", layerRuleFor(recorded, "ags-runner").animation)
+	end)
+
+	it("fade the window menu in beside the monitor plate, because a slide would cross over the plate", function()
+		assert.are.equal("fade", layerRuleFor(recorded, "ags-window-menu").animation)
 	end)
 
 	it("fade the workspace preview in place, because it is a HUD attached to no edge", function()
