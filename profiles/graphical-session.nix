@@ -8,6 +8,7 @@
     ../modules/ags-session-lock.nix
     ../modules/mako.nix
     ../modules/udiskie.nix
+    ../modules/iphone-audio
   ];
 
   xdg.autostart.enable = true;

@@ -5,6 +5,7 @@ let
     export BASHRC=${../assets/home/.bashrc}
     export SESSION_LOCK_RUN_SH=${../assets/home/.config/ags/lock/run.sh}
     export CLIP_STUDIO_LAUNCHER_SH=${../modules/clip-studio/clip-studio-paint.sh}
+    export IPHONE_AUDIO_SH=${../modules/iphone-audio/iphone-audio.sh}
     export NEOVIM_OPTIONS_LUA=${../assets/home/.config/nvim/lua/config/options.lua}
     export CLIP_STUDIO_PAINT_CONFIG=${../assets/clip-studio/CELSYSUserData/CELSYS/CLIPStudioPaintVer1_5_0/Preference/Config.sqlite}
     export PATH=${
