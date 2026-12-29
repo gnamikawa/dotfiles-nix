@@ -140,6 +140,13 @@ describe("AGS layer surfaces", function()
 		assert.are.equal("fade", layerRuleFor(recorded, "ags-window-menu").animation)
 	end)
 
+	it(
+		"slide the pairing card in from the right, because it is a visitor's card pushed in at the screen's edge",
+		function()
+			assert.are.equal("slide right", layerRuleFor(recorded, "ags-pairing-card").animation)
+		end
+	)
+
 	it("fade the workspace preview in place, because it is a HUD attached to no edge", function()
 		assert.are.equal("fade", layerRuleFor(recorded, "ags-ws-viz").animation)
 	end)

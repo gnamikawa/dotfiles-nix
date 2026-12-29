@@ -69,6 +69,8 @@ describe("ags requests", () => {
       "runner-close",
       "system-menu-open",
       "system-menu-close",
+      "pairing-accept",
+      "pairing-decline",
       "workspace-layout-changed",
       "volume-up",
       "volume-down",

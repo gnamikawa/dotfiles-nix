@@ -7,6 +7,7 @@ import {
   stepWindowVolume,
   toggleWindowMute,
 } from "./window-context";
+import { acceptPairing, declinePairing } from "./pairing";
 import { setRunnerOpen } from "./runner";
 import { setSystemMenuOpen, systemMenuOpen } from "./system-menu";
 import { bumpLayoutTick } from "./workspace-viz";
@@ -141,6 +142,14 @@ export function createRequestHandler(clock: () => number) {
         setSystemMenuOpen(false);
         closeAltHoldPeek();
         res("close");
+        return;
+      case "pairing-accept":
+        acceptPairing();
+        res("accept");
+        return;
+      case "pairing-decline":
+        declinePairing();
+        res("decline");
         return;
       case "workspace-layout-changed":
         bumpLayoutTick();

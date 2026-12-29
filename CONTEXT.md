@@ -197,6 +197,13 @@ The single-keybind, keyboard-driven menu hosting infrequent quick actions
 exists to cap keybind pollution: a new quick action lands in the hub by default
 and earns a dedicated keybind only through high frequency of use.
 
+### Pairing card
+
+The desktop shell's answer to a Bluetooth pairing question. It works like a
+visitor's card: it slides in from the right edge of the focused monitor with the
+device's name and code, and you accept it or hand it back. The shell itself is
+the program the Bluetooth daemon asks, so no notification is involved.
+
 ### Etc space
 
 The hidden holding area for windows that deserve no screen real estate — the

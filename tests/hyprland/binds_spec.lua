@@ -111,6 +111,15 @@ describe("the Alt+Shift system menu", function()
 	end)
 end)
 
+describe("the pairing card", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	it("is answered by desktop binds, because it never takes the keyboard from the window you are typing in", function()
+		assert.matches("pairing%-accept", hl.commandOf(hl.bindFor(recorded, "ALT + Y")))
+		assert.matches("pairing%-decline", hl.commandOf(hl.bindFor(recorded, "ALT + N")))
+	end)
+end)
+
 describe("audio keys", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 

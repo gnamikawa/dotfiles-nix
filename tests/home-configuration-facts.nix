@@ -49,6 +49,11 @@ let
         lib.hasInfix "drop_default_env()" config.programs.direnv.stdlib;
     };
 
+    "pairing card" = {
+      "Blueman's own pairing agent is off, because the AGS shell answers pairing requests, and Blueman would ask through a mako notification that shows no buttons" =
+        lib.hasInfix "'!AuthAgent'" (toString config.dconf.settings."org/blueman/general".plugin-list);
+    };
+
     discord = {
       "Discord starts minimized, so its main window never opens at login" =
         lib.hasSuffix "--start-minimized" discordService.ExecStart;

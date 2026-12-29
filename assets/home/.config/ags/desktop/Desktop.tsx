@@ -11,6 +11,7 @@ import Runner from "../components/runner/Runner";
 import SystemMenu from "../components/system-menu/SystemMenu";
 import MonitorId from "../components/monitor-id/MonitorId";
 import Osd from "../components/osd/Osd";
+import PairingCard from "../components/pairing-card/PairingCard";
 import { findPrimaryMonitor } from "../common/monitors";
 import { PLATE_WIDTH_PX } from "../common/monitor-plate";
 import { windowMenuOpen } from "../common/window-menu";
@@ -26,6 +27,7 @@ import { runnerOpen } from "../common/runner";
 import { systemMenuOpen } from "../common/system-menu";
 import { workspaceVizOpen } from "../common/workspace-viz";
 import { osdOpen } from "../common/osd";
+import { pairingCardOpen, pairingRequest } from "../common/pairing";
 
 const hyprland = AstalHyprland.get_default();
 const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
@@ -257,6 +259,40 @@ function OsdSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   );
 }
 
+function PairingCardSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
+  let window: Astal.Window;
+  const connector = gdkmonitor.connector;
+  const { RIGHT } = Astal.WindowAnchor;
+
+  onCleanup(() => window.destroy());
+
+  const takesKeysOnlyToTypeAPin = pairingRequest((request) =>
+    request?.kind === "enter-pin"
+      ? Astal.Keymode.EXCLUSIVE
+      : Astal.Keymode.NONE,
+  );
+
+  return connector ? (
+    <window
+      $={(self) => (window = self)}
+      visible={openOnFocusedMonitorOnly(pairingCardOpen, connector)}
+      class="pairing-card-window"
+      namespace="ags-pairing-card"
+      name={`pairing-card-${connector}`}
+      gdkmonitor={gdkmonitor}
+      layer={Astal.Layer.OVERLAY}
+      exclusivity={Astal.Exclusivity.IGNORE}
+      keymode={takesKeysOnlyToTypeAPin}
+      anchor={RIGHT}
+      application={app}
+    >
+      <PairingCard />
+    </window>
+  ) : (
+    <></>
+  );
+}
+
 export default function mountDesktop(): void {
   const monitors = createBinding(app, "monitors");
   const primaryOnlyAsOneItemList = monitors((all) => {
@@ -310,6 +346,13 @@ export default function mountDesktop(): void {
     {(monitor: Gdk.Monitor) => (
       <This this={app}>
         <MonitorIdSurface gdkmonitor={monitor} />
+      </This>
+    )}
+  </For>;
+  <For each={monitors}>
+    {(monitor: Gdk.Monitor) => (
+      <This this={app}>
+        <PairingCardSurface gdkmonitor={monitor} />
       </This>
     )}
   </For>;

@@ -23,6 +23,8 @@ in
 
   home.file.".local/share/geistdesign".source = geistdesign;
 
+  dconf.settings."org/blueman/general".plugin-list = [ "!AuthAgent" ];
+
   systemd.user.services.ags = {
     Unit = {
       Description = "AGS desktop shell";

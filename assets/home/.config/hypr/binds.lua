@@ -93,6 +93,9 @@ hl.bind(
 	{ release = true, transparent = true }
 )
 
+hl.bind(mod .. " + Y", hl.dsp.exec_cmd("ags request pairing-accept >/dev/null"))
+hl.bind(mod .. " + N", hl.dsp.exec_cmd("ags request pairing-decline >/dev/null"))
+
 local rightAltBelongsToApps = "right-alt-belongs-to-apps"
 hl.bind("Alt_R", hl.dsp.submap(rightAltBelongsToApps), { non_consuming = true, ignore_mods = true })
 hl.define_submap(rightAltBelongsToApps, function()
