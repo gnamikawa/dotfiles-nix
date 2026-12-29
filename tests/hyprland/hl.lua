@@ -150,6 +150,16 @@ function stub.emit(recorded, event, ...)
 end
 
 function stub.commandOf(bind)
+	if type(bind.action) == "function" then
+		local command
+		local realExecCmd = hl.exec_cmd
+		hl.exec_cmd = function(ran)
+			command = ran
+		end
+		bind.action()
+		hl.exec_cmd = realExecCmd
+		return command
+	end
 	assert(bind.action.dispatcher == "exec_cmd", bind.keys .. " is not an exec_cmd bind")
 	return bind.action.args[1]
 end

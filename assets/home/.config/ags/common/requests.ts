@@ -63,6 +63,14 @@ const HARDWARE_VERBS: Record<string, [() => unknown, string]> = {
 
 export function createRequestHandler(clock: () => number) {
   let lastAltPressAt = 0;
+  let newestPeekRequest = 0;
+
+  function isOvertaken(pressOrder: string | undefined): boolean {
+    const order = Number(pressOrder ?? newestPeekRequest);
+    if (order < newestPeekRequest) return true;
+    newestPeekRequest = order;
+    return false;
+  }
 
   return function handleRequest(argv: string[], res: Reply): void {
     const hardwareVerb = HARDWARE_VERBS[argv[0] ?? ""];
@@ -76,6 +84,7 @@ export function createRequestHandler(clock: () => number) {
     switch (argv[0]) {
       case "window-menu-open": {
         const now = clock();
+        const overtaken = isOvertaken(argv[1]);
         if (systemMenuOpen.peek()) lastAltPressAt = 0;
         if (now - lastAltPressAt < ALT_DOUBLE_PRESS_MS) {
           lastAltPressAt = 0;
@@ -86,6 +95,10 @@ export function createRequestHandler(clock: () => number) {
           return;
         }
         lastAltPressAt = now;
+        if (overtaken) {
+          res("overtaken");
+          return;
+        }
         setSystemMenuOpen(false);
         setAudioScope("window");
         setWindowMenuOpen(true);
@@ -95,6 +108,10 @@ export function createRequestHandler(clock: () => number) {
         return;
       }
       case "window-menu-close":
+        if (isOvertaken(argv[1])) {
+          res("overtaken");
+          return;
+        }
         closeAltHoldPeek();
         res("close");
         return;
@@ -132,6 +149,10 @@ export function createRequestHandler(clock: () => number) {
         res("close");
         return;
       case "system-menu-open":
+        if (isOvertaken(argv[1])) {
+          res("overtaken");
+          return;
+        }
         closeAltHoldPeek();
         setSystemMenuOpen(true);
         setAudioScope("global");
@@ -139,6 +160,10 @@ export function createRequestHandler(clock: () => number) {
         res("open");
         return;
       case "system-menu-close":
+        if (isOvertaken(argv[1])) {
+          res("overtaken");
+          return;
+        }
         setSystemMenuOpen(false);
         closeAltHoldPeek();
         res("close");

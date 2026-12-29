@@ -1,6 +1,14 @@
 local mod = "ALT"
 local win = "SUPER"
 
+local peekRequests = os.time() * 1000
+local function inPressOrder(verb)
+	return function()
+		peekRequests = peekRequests + 1
+		hl.exec_cmd(("ags request %s %d >/dev/null"):format(verb, peekRequests))
+	end
+end
+
 hl.bind(mod .. " + F4", hl.dsp.window.close())
 hl.bind(mod .. " + F3", hl.dsp.exec_cmd("ags request runner-open >/dev/null"))
 hl.bind(win .. " + F", hl.dsp.window.float({ action = "toggle" }))
@@ -9,24 +17,12 @@ hl.bind(win .. " + E", hl.dsp.exec_cmd("thunar"))
 hl.bind(win .. " + B", hl.dsp.exec_cmd(os.getenv("BROWSER") or "xdg-open about:blank"))
 hl.bind(win .. " + SPACE", hl.dsp.exec_cmd("fcitx5-remote -t"))
 
-hl.bind(mod .. " + Shift_L", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
-hl.bind(mod .. " + Shift_R", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
-hl.bind("SHIFT + Alt_L", hl.dsp.exec_cmd("ags request system-menu-open >/dev/null"))
-hl.bind(
-	mod .. " + SHIFT + Shift_L",
-	hl.dsp.exec_cmd("ags request window-menu-open >/dev/null"),
-	{ release = true, transparent = true }
-)
-hl.bind(
-	mod .. " + SHIFT + Shift_R",
-	hl.dsp.exec_cmd("ags request window-menu-open >/dev/null"),
-	{ release = true, transparent = true }
-)
-hl.bind(
-	mod .. " + SHIFT + Alt_L",
-	hl.dsp.exec_cmd("ags request system-menu-close >/dev/null"),
-	{ release = true, transparent = true }
-)
+hl.bind(mod .. " + Shift_L", inPressOrder("system-menu-open"))
+hl.bind(mod .. " + Shift_R", inPressOrder("system-menu-open"))
+hl.bind("SHIFT + Alt_L", inPressOrder("system-menu-open"))
+hl.bind(mod .. " + SHIFT + Shift_L", inPressOrder("window-menu-open"), { release = true, transparent = true })
+hl.bind(mod .. " + SHIFT + Shift_R", inPressOrder("window-menu-open"), { release = true, transparent = true })
+hl.bind(mod .. " + SHIFT + Alt_L", inPressOrder("system-menu-close"), { release = true, transparent = true })
 
 hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("systemctl restart --user ags.service && hyprctl reload"))
 hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
@@ -86,12 +82,8 @@ hl.bind(mod .. " + L", hl.dsp.focus({ direction = "right" }))
 hl.bind(mod .. " + TAB", hl.dsp.exec_cmd("ags request window-menu-next >/dev/null"))
 hl.bind(mod .. " + SHIFT + TAB", hl.dsp.exec_cmd("ags request window-menu-prev"))
 
-hl.bind("Alt_L", hl.dsp.exec_cmd("ags request window-menu-open >/dev/null"), { non_consuming = true })
-hl.bind(
-	mod .. " + Alt_L",
-	hl.dsp.exec_cmd("ags request window-menu-close >/dev/null"),
-	{ release = true, transparent = true }
-)
+hl.bind("Alt_L", inPressOrder("window-menu-open"), { non_consuming = true })
+hl.bind(mod .. " + Alt_L", inPressOrder("window-menu-close"), { release = true, transparent = true })
 
 hl.bind(mod .. " + Y", hl.dsp.exec_cmd("ags request pairing-accept >/dev/null"))
 hl.bind(mod .. " + SHIFT + Y", hl.dsp.exec_cmd("ags request pairing-accept-always >/dev/null"))

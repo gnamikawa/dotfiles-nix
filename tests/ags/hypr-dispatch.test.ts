@@ -5,7 +5,7 @@ import {
   focusWindow,
   sendBatch,
 } from "../../assets/home/.config/ags/common/hypr-dispatch.ts";
-import Gio, { spawnedSubprocesses } from "./stubs/gi/Gio.ts";
+import Gio, { spawnedSubprocesses, subprocessExits } from "./stubs/gi/Gio.ts";
 
 beforeEach(() => {
   spawnedSubprocesses.length = 0;
@@ -27,6 +27,22 @@ describe("sendBatch", () => {
     expect(spawnedSubprocesses[0]?.flags).toBe(
       Gio.SubprocessFlags.STDOUT_SILENCE,
     );
+  });
+
+  test("starts a batch only once the one before has exited, because a quick Alt press otherwise leaves pips unfocusable when the undo overtakes the dimming", () => {
+    subprocessExits.held = [];
+    sendBatch(["dim()"]);
+    sendBatch(["undo()"]);
+    expect(spawnedSubprocesses.map((s) => s.argv[2])).toEqual([
+      "dispatch dim()",
+    ]);
+    const [firstExits] = subprocessExits.held;
+    subprocessExits.held = null;
+    firstExits?.();
+    expect(spawnedSubprocesses.map((s) => s.argv[2])).toEqual([
+      "dispatch dim()",
+      "dispatch undo()",
+    ]);
   });
 
   test("spawns nothing for an empty batch", () => {

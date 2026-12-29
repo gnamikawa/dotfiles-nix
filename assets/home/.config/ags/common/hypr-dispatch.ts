@@ -14,20 +14,34 @@ export {
   buildSetProp,
 } from "./hypr-dispatch-builders";
 
-function send(luaCall: string): void {
-  Gio.Subprocess.new(
-    ["hyprctl", "dispatch", luaCall],
-    Gio.SubprocessFlags.STDOUT_SILENCE,
-  );
+const waiting: string[][] = [];
+let running = false;
+
+function runNextInOrder(): void {
+  const args = waiting.shift();
+  running = args !== undefined;
+  if (!args) return;
+  try {
+    const hyprctl = Gio.Subprocess.new(
+      ["hyprctl", ...args],
+      Gio.SubprocessFlags.STDOUT_SILENCE,
+    );
+    hyprctl.wait_async(null, runNextInOrder);
+  } catch (error) {
+    console.error(`hyprctl ${args.join(" ")}: ${error}`);
+    runNextInOrder();
+  }
+}
+
+function runInOrder(args: string[]): void {
+  waiting.push(args);
+  if (!running) runNextInOrder();
 }
 
 export function sendBatch(luaCalls: string[]): void {
   if (luaCalls.length === 0) return;
   const joined = luaCalls.map((c) => `dispatch ${c}`).join(" ; ");
-  Gio.Subprocess.new(
-    ["hyprctl", "--batch", joined],
-    Gio.SubprocessFlags.STDOUT_SILENCE,
-  );
+  runInOrder(["--batch", joined]);
 }
 
 export function focusWindow(address: string): void {
@@ -35,5 +49,5 @@ export function focusWindow(address: string): void {
 }
 
 export function execCmd(cmd: string): void {
-  send(`hl.dsp.exec_cmd([[${cmd}]])`);
+  runInOrder(["dispatch", `hl.dsp.exec_cmd([[${cmd}]])`]);
 }

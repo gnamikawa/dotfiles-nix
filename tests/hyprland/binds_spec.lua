@@ -25,6 +25,27 @@ describe("the Alt-hold window menu", function()
 		assert.matches("window%-menu%-close", hl.commandOf(bind))
 	end)
 
+	it(
+		"numbers every open and close in press order, because the two requests race and AGS must drop the late one",
+		function()
+			local function number(keys)
+				return tonumber(hl.commandOf(hl.bindFor(recorded, keys)):match("^ags request %S+ (%d+) "))
+			end
+			local pressed = number("Alt_L")
+			local released = number("ALT + Alt_L")
+			local withShift = number("ALT + Shift_L")
+			assert.is_true(pressed < released and released < withShift)
+		end
+	)
+
+	it(
+		"numbers from the clock, because AGS outlives a Hyprland reload and would drop numbers that start over",
+		function()
+			local command = hl.commandOf(hl.bindFor(recorded, "Alt_L"))
+			assert.is_true(tonumber(command:match("(%d+) ")) > 1700000000 * 1000)
+		end
+	)
+
 	it("cycles in the overlay's own order through AGS, because the layout tree's order differs", function()
 		assert.matches("window%-menu%-next", hl.commandOf(hl.bindFor(recorded, "ALT + TAB")))
 		assert.matches("window%-menu%-prev", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + TAB")))

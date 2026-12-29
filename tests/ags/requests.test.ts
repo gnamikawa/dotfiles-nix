@@ -29,9 +29,9 @@ async function loadRequests() {
     await import("../../assets/home/.config/ags/common/workspace-viz.ts");
   let now = 10_000;
   const handle = requests.createRequestHandler(() => now);
-  const send = (verb: string) => {
+  const send = (request: string) => {
     const replies: string[] = [];
-    handle([verb], (reply) => replies.push(reply));
+    handle(request.split(" "), (reply) => replies.push(reply));
     return replies;
   };
   return {
@@ -117,6 +117,32 @@ describe("holding Alt", () => {
     advance(200);
     expect(send("window-menu-open")).toEqual(["cycle"]);
     expect(windowMenu.windowMenuOpen()).toBe(false);
+  });
+
+  test("stays closed when a quick tap's release arrives before its press, because an open peek leaves every pip unfocusable", async () => {
+    const { send, windowMenu, windowContext } = await loadRequests();
+    send("window-menu-close 2");
+    expect(send("window-menu-open 1")).toEqual(["overtaken"]);
+    expect(windowMenu.windowMenuOpen()).toBe(false);
+    expect(windowContext.windowContextOpen()).toBe(false);
+  });
+
+  test("stays open when the previous tap's release arrives late", async () => {
+    const { send, advance, windowMenu } = await loadRequests();
+    send("window-menu-open 1");
+    advance(1000);
+    send("window-menu-open 3");
+    expect(send("window-menu-close 2")).toEqual(["overtaken"]);
+    expect(windowMenu.windowMenuOpen()).toBe(true);
+  });
+
+  test("still counts an overtaken press, so two quick taps cycle the PiP in any arrival order", async () => {
+    const { send, advance } = await loadRequests();
+    send("window-menu-close 2");
+    send("window-menu-open 1");
+    advance(200);
+    send("window-menu-close 4");
+    expect(send("window-menu-open 3")).toEqual(["cycle"]);
   });
 
   test("a third quick press starts a fresh double-press window instead of cycling again", async () => {

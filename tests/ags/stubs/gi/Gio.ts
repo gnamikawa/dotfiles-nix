@@ -1,4 +1,5 @@
 export const spawnedSubprocesses: { argv: string[]; flags: number }[] = [];
+export const subprocessExits: { held: (() => void)[] | null } = { held: null };
 export const fakeFiles = new Map<string, string>();
 export const fakeCommandOutput = new Map<string, string>();
 
@@ -47,6 +48,10 @@ const Subprocess = {
         callback: (source: unknown, result: unknown) => void,
       ) => queueMicrotask(() => callback(self, null)),
       communicate_utf8_finish: () => [true, stdout, ""],
+      wait_async: (_cancellable: unknown, callback: () => void) => {
+        if (subprocessExits.held) subprocessExits.held.push(callback);
+        else callback();
+      },
     };
     return self;
   },
