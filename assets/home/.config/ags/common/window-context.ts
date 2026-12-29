@@ -270,6 +270,12 @@ type StreamShape = { id: number; state: number };
 
 type WindowShape = { pid: number; title: string; class: string };
 
+const SOUND_TAG = /\u2064[\u2060-\u2063]+\u2064/;
+
+function soundTagIn(name: string): string | null {
+  return name.match(SOUND_TAG)?.[0] ?? null;
+}
+
 function withoutUnreadCount(name: string): string {
   return name.replace(/^\(\d+\) /, "");
 }
@@ -293,13 +299,28 @@ export function matchStreamsToWindow<S extends StreamShape>(
   siblingTitles: string[] = [],
 ): S[] {
   if (!focused || focused.pid <= 0) return [];
-  const own = streams.filter(
+  const ofProcess = streams.filter(
     (s) =>
       info.get(s.id)?.pid === focused.pid &&
       s.state !== AstalWp.NodeState.ERROR,
   );
-  const nameOf = (s: S) => withoutUnreadCount(info.get(s.id)?.mediaName ?? "");
+  const mediaNameOf = (s: S) => info.get(s.id)?.mediaName ?? "";
+  const nameOf = (s: S) => withoutUnreadCount(mediaNameOf(s));
   const playingIn = (pool: S[]) => pool.filter((s) => info.get(s.id)?.playing);
+  const playingOrAll = (pool: S[]) => {
+    const playing = playingIn(pool);
+    return playing.length > 0 ? playing : pool;
+  };
+
+  const own = ofProcess.filter((s) => !soundTagIn(mediaNameOf(s)));
+  const tag = soundTagIn(focused.title);
+  if (tag) {
+    const tagged = ofProcess.filter((s) => mediaNameOf(s).includes(tag));
+    if (tagged.length > 0) return playingOrAll(tagged);
+    const unnamed = playingIn(own);
+    return unnamed.length === 1 ? unnamed : [];
+  }
+
   const namedIn = (title: string) => {
     const named = own.filter((s) => nameOf(s) !== "");
     const exact = named.filter((s) => nameOf(s) === tabTitleIn(title));
@@ -309,18 +330,22 @@ export function matchStreamsToWindow<S extends StreamShape>(
   };
 
   const named = namedIn(focused.title);
-  if (named.length > 0) {
-    const playing = playingIn(named);
-    return playing.length > 0 ? playing : named;
-  }
+  const twin = siblingTitles.some(
+    (title) =>
+      !PIP_TITLE.test(title) && tabTitleIn(title) === tabTitleIn(focused.title),
+  );
+  if (named.length > 1 && twin) return [];
+  if (named.length > 0) return playingOrAll(named);
 
   const isTab = focused.class === "firefox" && !isPip(focused);
   if (isTab && (siblingTitles.length > 0 || own.length > 1)) return [];
   if (own.length === 1) return own;
   if (!isPip(focused)) return playingIn(own);
 
+  const playing = playingIn(own);
+  if (playing.length === 1) return playing;
   const elsewhere = new Set(siblingTitles.flatMap(namedIn));
-  const unclaimed = playingIn(own).filter((s) => !elsewhere.has(s));
+  const unclaimed = playing.filter((s) => !elsewhere.has(s));
   return unclaimed.length === 1 ? unclaimed : [];
 }
 

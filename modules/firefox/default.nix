@@ -59,15 +59,15 @@ let
     newElementCount = 2;
   };
 
-  firefoxWithNamedPipWindows = bleedingEdge.firefox.override {
+  firefoxThatTiesSoundToWindows = bleedingEdge.firefox.override {
     extraAutoConfig = ''pref("general.config.sandbox_enabled", false);'';
-    extraPrefsFiles = [ "${./name-pip-windows.js}" ];
+    extraPrefsFiles = [ "${./tie-sound-to-windows.js}" ];
   };
 in
 {
   programs.firefox = {
     enable = true;
-    package = config.lib.nixGL.wrap firefoxWithNamedPipWindows;
+    package = config.lib.nixGL.wrap firefoxThatTiesSoundToWindows;
     nativeMessagingHosts = [ pkgs.keepassxc ];
     configPath = ".mozilla/firefox";
     profiles.minimal = {

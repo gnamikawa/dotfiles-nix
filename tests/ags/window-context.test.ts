@@ -209,6 +209,87 @@ describe("matching a window's audio streams", () => {
       expect(await match(live, [TAB, cooking])).toEqual([3]);
     });
 
+    describe("carrying the invisible tag our Firefox gives each tab that makes sound", () => {
+      const tag = (digit: string) => `\u2064${digit}\u2064`;
+      const [ONE, TWO] = [tag("\u2061"), tag("\u2062")];
+      const SAME = "Cooking - YouTube";
+      const browser = (t: string) => `(7) ${SAME}${t} — Mozilla Firefox`;
+      const twins = [5, 6].map((id) => ({ id, state: NEVER_REPORTED }));
+
+      async function matchTwins(title: string, siblings: string[]) {
+        const { module } = await loadWindowContext();
+        const named = (t: string, playing = true) => ({
+          pid: 100,
+          mediaName: `(3) ${SAME}${t}`,
+          playing,
+        });
+        const tagged = new Map([
+          [5, named(ONE)],
+          [6, named(TWO)],
+        ]);
+        const window = { class: "firefox", pid: 100, title };
+        return module
+          .matchStreamsToWindow(twins, tagged, window, siblings)
+          .map((s) => s.id);
+      }
+
+      test("tells apart two windows playing the same video", async () => {
+        expect(await matchTwins(browser(ONE), [browser(TWO)])).toEqual([5]);
+        expect(await matchTwins(browser(TWO), [browser(ONE)])).toEqual([6]);
+      });
+
+      test("gives a private window the only untagged sound, because Firefox never names a private tab's stream", async () => {
+        const { module } = await loadWindowContext();
+        const unnamed = { pid: 100, mediaName: "AudioStream", playing: true };
+        const info = new Map([
+          [5, { ...unnamed, mediaName: `${SAME}${ONE}` }],
+          [6, unnamed],
+        ]);
+        const inPrivate = { class: "firefox", pid: 100, title: browser(TWO) };
+        expect(
+          module.matchStreamsToWindow(twins, info, inPrivate, [browser(ONE)]),
+        ).toEqual([twins[1]]);
+      });
+
+      test("gives a silent window nothing when the only sound is tagged for another tab", async () => {
+        const { module } = await loadWindowContext();
+        const info = new Map([
+          [5, { pid: 100, mediaName: `${SAME}${ONE}`, playing: true }],
+        ]);
+        const silent = { class: "firefox", pid: 100, title: "Inbox" };
+        expect(module.matchStreamsToWindow([twins[0]], info, silent)).toEqual(
+          [],
+        );
+      });
+
+      test("tells apart two pips of the same video, each still open in its own window", async () => {
+        const [first, second] = [ONE, TWO].map((t) => pip(`(7) ${SAME}${t}`));
+        const windows = [browser(ONE), browser(TWO)];
+        expect(await matchTwins(first, [second, ...windows])).toEqual([5]);
+        expect(await matchTwins(second, [first, ...windows])).toEqual([6]);
+      });
+    });
+
+    test("leaves both alone when two untagged windows share a title, because changing the wrong one is worse", async () => {
+      const { module } = await loadWindowContext();
+      const same = { pid: 100, mediaName: "Same - YouTube", playing: true };
+      const title = "Same - YouTube — Mozilla Firefox";
+      const pool = [1, 2].map((id) => ({ id, state: NEVER_REPORTED }));
+      const untagged = new Map([
+        [1, same],
+        [2, same],
+      ]);
+      const window = { class: "firefox", pid: 100, title };
+      expect(
+        module.matchStreamsToWindow(pool, untagged, window, [title]),
+      ).toEqual([]);
+    });
+
+    test("gives an unnamed pip the only playing video even when that tab is still selected in its window", async () => {
+      const onlyTab = [streams[0], streams[3]];
+      expect(await match(pip(""), [TAB], onlyTab)).toEqual([1]);
+    });
+
     test("finds a paused video by name, so it can be set before you press play", async () => {
       expect(await match(pip("Paused video"), [TAB])).toEqual([4]);
     });
