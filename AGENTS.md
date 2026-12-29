@@ -30,6 +30,19 @@ prose written into the repository (ADRs, research notes, commit messages).
   `treefmt.nix`. `nix flake check` checks the formatting of every tracked file,
   catching what the per-commit hook missed.
 
+## Keybinds
+
+- Keep keybinds as similar as possible between hosts. A new bind goes in the
+  shared `assets/home/.config/hypr/binds.lua`, on keys every keyboard has.
+- Some devices have a unique layout or form factor that makes a different bind
+  the better choice there. Put that bind in the host's own `binds-host.lua`
+  slice (`hosts/<NAME>/hyprland-outputs.nix`), and keep the shared bind working
+  beside it where the keyboard allows.
+- Only the left Alt belongs to the desktop. While the right Alt is held every
+  desktop bind is off, so apps receive their own Alt shortcuts.
+- For audio, Alt acts on the focused window and Alt+Ctrl on every window. Extend
+  that pattern rather than choosing unrelated keys.
+
 ## Agent skills
 
 ### Issue tracker
