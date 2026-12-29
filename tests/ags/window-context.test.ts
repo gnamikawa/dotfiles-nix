@@ -114,6 +114,7 @@ describe("matching a window's audio streams", () => {
   const IDLE = 3;
   const ERROR = 0;
   const firefox = {
+    class: "firefox",
     pid: 100,
     title: "Lo-fi beats - YouTube — Mozilla Firefox",
   };
@@ -155,6 +156,7 @@ describe("matching a window's audio streams", () => {
     const info = new Map([[1, { pid: 200, mediaName: "WEBRTC VoiceEngine" }]]);
     expect(
       module.matchStreamsToWindow([discord], info, {
+        class: "discord",
         pid: 200,
         title: "#general",
       }),
@@ -174,9 +176,45 @@ describe("matching a window's audio streams", () => {
           { id: 2, state: RUNNING },
         ],
         info,
-        { pid: 100, title: "Inbox - Outlook" },
+        { class: "firefox", pid: 100, title: "Inbox - Outlook" },
       ),
     ).toEqual([]);
+  });
+
+  test("gives a picture-in-picture window every video its browser is playing, because its title never says which one it shows", async () => {
+    const { module } = await loadWindowContext();
+    const playing = { id: 1, state: RUNNING };
+    const alsoPlaying = { id: 2, state: RUNNING };
+    const paused = { id: 3, state: IDLE };
+    const info = new Map([
+      [1, { pid: 100, mediaName: "Stream A - YouTube" }],
+      [2, { pid: 100, mediaName: "Stream B - YouTube" }],
+      [3, { pid: 100, mediaName: "Old video - YouTube" }],
+    ]);
+    expect(
+      module.matchStreamsToWindow([playing, alsoPlaying, paused], info, {
+        class: "firefox",
+        pid: 100,
+        title: "Picture-in-Picture",
+      }),
+    ).toEqual([playing, alsoPlaying]);
+  });
+
+  test("ignores YouTube's unread count, because the stream keeps the count from when it started", async () => {
+    const { module } = await loadWindowContext();
+    const video = { id: 1, state: RUNNING };
+    const other = { id: 2, state: RUNNING };
+    const info = new Map([
+      [1, { pid: 100, mediaName: "(995) Flat Lighting - YouTube" }],
+      [2, { pid: 100, mediaName: "TETR.IO" }],
+    ]);
+    expect(
+      module.matchStreamsToWindow([video, other], info, {
+        class: "firefox",
+        pid: 100,
+        title: "(1098) Flat Lighting - YouTube — Mozilla Firefox",
+      }),
+    ).toEqual([video]);
   });
 
   test("ignores other processes' streams and windows without a process", async () => {
@@ -215,6 +253,26 @@ describe("reading pw-dump", () => {
     ]);
     expect(module.parsePwDumpStreams(dump)).toEqual(
       new Map([[41, { pid: 100, mediaName: "Lo-fi beats - YouTube" }]]),
+    );
+  });
+
+  test("takes a missing process from the stream's client, because ALSA apps such as DaVinci Resolve name it only there", async () => {
+    const { module } = await loadWindowContext();
+    const dump = JSON.stringify([
+      { id: 139, info: { props: { "application.process.id": 763855 } } },
+      {
+        id: 120,
+        info: {
+          props: {
+            "media.class": "Stream/Output/Audio",
+            "client.id": 139,
+            "media.name": "ALSA Playback",
+          },
+        },
+      },
+    ]);
+    expect(module.parsePwDumpStreams(dump)).toEqual(
+      new Map([[120, { pid: 763855, mediaName: "ALSA Playback" }]]),
     );
   });
 

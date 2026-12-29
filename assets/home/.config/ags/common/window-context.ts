@@ -268,10 +268,20 @@ export type StreamInfo = { pid: number; mediaName: string };
 
 type StreamShape = { id: number; state: number };
 
+type WindowShape = { pid: number; title: string; class: string };
+
+function withoutUnreadCount(name: string): string {
+  return name.replace(/^\(\d+\) /, "");
+}
+
+function titleNamesTheVisibleTab(window: WindowShape): boolean {
+  return window.class === "firefox" && window.title !== "Picture-in-Picture";
+}
+
 export function matchStreamsToWindow<S extends StreamShape>(
   streams: S[],
   info: Map<number, StreamInfo>,
-  focused: { pid: number; title: string } | null,
+  focused: WindowShape | null,
 ): S[] {
   const pid = focused?.pid ?? 0;
   if (pid <= 0) return [];
@@ -280,12 +290,13 @@ export function matchStreamsToWindow<S extends StreamShape>(
     (s) => info.get(s.id)?.pid === pid && s.state !== AstalWp.NodeState.ERROR,
   );
   const byTitle = pidStreams.filter((s) => {
-    const name = info.get(s.id)?.mediaName ?? "";
+    const name = withoutUnreadCount(info.get(s.id)?.mediaName ?? "");
     return name.length > 0 && title.includes(name);
   });
   if (byTitle.length > 0) return byTitle;
   if (pidStreams.length === 1) return pidStreams;
-  return [];
+  if (!focused || titleNamesTheVisibleTab(focused)) return [];
+  return pidStreams.filter((s) => s.state === AstalWp.NodeState.RUNNING);
 }
 
 export function focusedMatchingStreams(): AstalWp.Stream[] {
@@ -339,15 +350,25 @@ export function parsePwDumpStreams(
     return undefined;
   }
   if (!Array.isArray(list)) return undefined;
+  type PwObject = { id?: unknown; info?: { props?: Record<string, unknown> } };
+  const objects = list as (PwObject | null)[];
+  const processIds = new Map(
+    objects.map((obj) => [
+      Number(obj?.id),
+      obj?.info?.props?.["application.process.id"],
+    ]),
+  );
   const map = new Map<number, StreamInfo>();
-  for (const obj of list) {
-    const props = (obj as { info?: { props?: Record<string, unknown> } })?.info
-      ?.props;
+  for (const obj of objects) {
+    const props = obj?.info?.props;
     if (!props) continue;
     if (props["media.class"] !== "Stream/Output/Audio") continue;
-    const pid = Number(props["application.process.id"]);
+    const pid = Number(
+      props["application.process.id"] ??
+        processIds.get(Number(props["client.id"])),
+    );
     if (!Number.isFinite(pid) || pid <= 0) continue;
-    const streamId = Number((obj as { id?: unknown }).id);
+    const streamId = Number(obj?.id);
     if (!Number.isFinite(streamId)) continue;
     map.set(streamId, { pid, mediaName: String(props["media.name"] ?? "") });
   }
