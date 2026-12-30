@@ -3,6 +3,7 @@ import type { Accessor } from "ags";
 import app from "ags/gtk4/app";
 import Astal from "gi://Astal?version=4.0";
 import Gdk from "gi://Gdk?version=4.0";
+import Gtk from "gi://Gtk?version=4.0";
 import AstalHyprland from "gi://AstalHyprland";
 import Bar from "../components/bar/Bar";
 import WindowMenu from "../components/window-menu/WindowMenu";
@@ -15,27 +16,45 @@ import PairingCard from "../components/pairing-card/PairingCard";
 import { findPrimaryMonitor } from "../common/monitors";
 import {
   MENU_TOP_PX,
+  MENU_WIDTH_PX,
+  menuHeight,
   menuWindows,
   windowMenuOpen,
 } from "../common/window-menu";
 import {
   audioScope,
+  clearOf,
+  computePlacement,
+  type Geom,
   focusedStreams,
+  hyprlandKeepsLayersOnWindows,
+  liveGeom,
+  offsetFromWindow,
   windowContextOpen,
 } from "../common/window-context";
 import { runnerOpen } from "../common/runner";
 import { systemMenuOpen } from "../common/system-menu";
 import { workspaceVizOpen } from "../common/workspace-viz";
-import { OSD_HEIGHT_PX, osdOpen } from "../common/osd";
+import { OSD_HEIGHT_PX, OSD_WIDTH_PX, osdOpen } from "../common/osd";
 import { pairingCardOpen, pairingRequest } from "../common/pairing";
 
 const hyprland = AstalHyprland.get_default();
 const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
 const clients = createBinding(hyprland, "clients");
 
+const cardFollowsItsWindow = hyprlandKeepsLayersOnWindows();
+
 const MARGIN_CLEARING_THE_BAR = 80;
 const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
-const GAP_ABOVE_THE_OSD = 12;
+
+function naturalSizeOf(widget: Gtk.Widget | null) {
+  const along = (orientation: Gtk.Orientation) =>
+    widget?.measure(orientation, -1)[1] ?? 0;
+  return {
+    w: along(Gtk.Orientation.HORIZONTAL),
+    h: along(Gtk.Orientation.VERTICAL),
+  };
+}
 
 function openOnFocusedMonitorOnly(open: Accessor<boolean>, connector: string) {
   return createComputed(
@@ -103,39 +122,82 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 }
 
 function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
-  let window: Astal.Window;
+  let window: Astal.Window | undefined;
   const connector = gdkmonitor.connector;
-  const { BOTTOM, RIGHT } = Astal.WindowAnchor;
+  const { TOP, LEFT, RIGHT } = Astal.WindowAnchor;
 
-  onCleanup(() => window.destroy());
+  onCleanup(() => window?.destroy());
 
-  const open = openOnFocusedMonitorOnly(windowContextOpen, connector ?? "");
-  const openForAWindowWithAudio = createComputed(() => {
-    const isOpen = open();
-    const forThisWindow = audioScope() === "window";
-    const hasAudio = focusedStreams().length > 0;
-    return isOpen && forThisWindow && hasAudio;
-  });
-  const marginClearingTheOsd = createComputed(() => {
+  let lastGeometry: Geom | null = null;
+  const placement = createComputed(() => {
+    lastGeometry = liveGeom() ?? lastGeometry;
+    const geometry = lastGeometry;
+    const card = naturalSizeOf(window?.get_child() ?? null);
+    clients();
+    const rows = windowMenuOpen() ? menuWindows().length : 0;
     const osdIsHere =
       osdOpen() && findPrimaryMonitor()?.connector === connector;
-    return osdIsHere
-      ? HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + OSD_HEIGHT_PX + GAP_ABOVE_THE_OSD
-      : HUD_CORNER_MARGIN_OFF_THE_TILE_GAP;
+    let onScreen = computePlacement(geometry, card);
+    if (rows > 0) {
+      const menu = {
+        left: 0,
+        top: MENU_TOP_PX,
+        right: MENU_WIDTH_PX,
+        bottom: MENU_TOP_PX + menuHeight(rows),
+      };
+      onScreen = clearOf(menu, "below", onScreen, geometry, card);
+    }
+    if (osdIsHere && geometry) {
+      const right = geometry.monW - HUD_CORNER_MARGIN_OFF_THE_TILE_GAP;
+      const bottom = geometry.monH - HUD_CORNER_MARGIN_OFF_THE_TILE_GAP;
+      const osd = {
+        left: right - OSD_WIDTH_PX,
+        top: bottom - OSD_HEIGHT_PX,
+        right,
+        bottom,
+      };
+      onScreen = clearOf(osd, "above", onScreen, geometry, card);
+    }
+    if (!cardFollowsItsWindow) return onScreen;
+    const offset = offsetFromWindow(onScreen, geometry, card);
+    return {
+      connector: onScreen.connector,
+      screenEdge: "left" as const,
+      marginFromEdge: offset.x,
+      marginTop: offset.y,
+    };
   });
+  const openWhereItsAudioIs = createComputed(() => {
+    const isOpen = windowContextOpen();
+    const forThisWindow = audioScope() === "window";
+    const hasAudio = focusedStreams().length > 0;
+    const isHere = liveGeom()?.connector === connector;
+    return isOpen && forThisWindow && hasAudio && isHere;
+  });
+  const marginTop = placement((p) => p.marginTop);
+  const marginFromEdge = placement((p) => p.marginFromEdge);
+  const anchor = placement(
+    (p) => TOP | (p.screenEdge === "right" ? RIGHT : LEFT),
+  );
 
   return connector ? (
     <window
       $={(self) => (window = self)}
-      visible={openForAWindowWithAudio}
+      visible={openWhereItsAudioIs}
       class="window-context-window"
-      namespace="ags-window-context"
+      namespace={
+        cardFollowsItsWindow
+          ? "ags-window-context@focused-window"
+          : "ags-window-context"
+      }
       name={`window-context-${connector}`}
       gdkmonitor={gdkmonitor}
       layer={Astal.Layer.OVERLAY}
       exclusivity={Astal.Exclusivity.IGNORE}
-      anchor={BOTTOM | RIGHT}
-      marginBottom={marginClearingTheOsd}
+      anchor={anchor}
+      marginTop={marginTop}
+      marginLeft={marginFromEdge}
+      marginRight={marginFromEdge}
       application={app}
     >
       <WindowContext />

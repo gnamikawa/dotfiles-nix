@@ -13,27 +13,166 @@ async function loadWindowContext() {
   return { module, glib, gio, hyprland: hyprland.fakeHyprland };
 }
 
-function cssRule(component: string, selector: string) {
-  const url = `../../assets/home/.config/ags/components/${component}/${component}.css`;
-  const css = readFileSync(new URL(url, import.meta.url), "utf8");
-  return css.split(`\n${selector} {`)[1]!.split("}")[0]!;
-}
+const MONITOR = { monX: 0, monY: 0, monW: 1920, monH: 1080, connector: "DP-1" };
 
-describe("the audio card's place", () => {
-  test("has no border or round corners on its right side, because it is attached to the monitor's edge", () => {
-    const card = cssRule("window-context", ".window-context-card");
-    expect(card).toContain("border-right: none;");
-    expect(card).toMatch(/border-radius: \S+ 0 0 \S+;/);
+describe("placing the audio card", () => {
+  const CARD = { w: 300, h: 160 };
+
+  async function place(window: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    monX?: number;
+  }) {
+    const { module } = await loadWindowContext();
+    return module.computePlacement({ ...MONITOR, pid: 1, ...window }, CARD);
+  }
+
+  test("goes inside the window's bottom right corner when it fits, so it is clear which window it belongs to and the window menu has the top left", async () => {
+    expect(await place({ x: 100, y: 50, w: 800, h: 600 })).toEqual({
+      connector: "DP-1",
+      screenEdge: "left",
+      marginFromEdge: 900 - 8 - 300,
+      marginTop: 650 - 8 - 160,
+    });
   });
 
-  test("clears the OSD by its height in the stylesheet, because both use the bottom right corner", async () => {
+  test("counts only the part of the window that is on screen, so a window dragged past an edge never takes the card with it", async () => {
+    expect(await place({ x: 1500, y: 700, w: 800, h: 600 })).toMatchObject({
+      marginFromEdge: 1920 - 8 - 300,
+      marginTop: 1080 - 8 - 160,
+    });
+    expect(await place({ x: 1800, y: 50, w: 800, h: 600 })).toMatchObject({
+      screenEdge: "right",
+      marginFromEdge: 1920 - 1800 + 8,
+    });
+  });
+
+  test("goes right of a window too small to hold it", async () => {
+    expect(await place({ x: 100, y: 50, w: 250, h: 140 })).toMatchObject({
+      screenEdge: "left",
+      marginFromEdge: 358,
+      marginTop: 50,
+    });
+  });
+
+  test("goes left when the right side is too narrow, measured from the right screen edge, so the gap to a docked pip is the same however wide the card is", async () => {
+    expect(await place({ x: 1640, y: 82, w: 250, h: 140 })).toMatchObject({
+      screenEdge: "right",
+      marginFromEdge: 1920 - 1640 + 8,
+      marginTop: 82,
+    });
+  });
+
+  test("goes below or above a window that is wide but too short to hold it", async () => {
+    expect(await place({ x: 10, y: 100, w: 1900, h: 100 })).toMatchObject({
+      marginFromEdge: 10,
+      marginTop: 208,
+    });
+    expect(await place({ x: 10, y: 970, w: 1900, h: 100 })).toMatchObject({
+      marginFromEdge: 10,
+      marginTop: 970 - 8 - 160,
+    });
+  });
+
+  test("stays on screen beside a small window at the bottom edge", async () => {
+    expect(await place({ x: 100, y: 1000, w: 250, h: 80 })).toMatchObject({
+      marginTop: 1080 - 160,
+    });
+  });
+
+  test("uses margins relative to the window's own monitor, because layer-shell margins are per output", async () => {
+    expect(
+      await place({ monX: -2560, x: -2460, y: 50, w: 800, h: 600 }),
+    ).toMatchObject({ marginFromEdge: 900 - 8 - 300 });
+  });
+});
+
+describe("the audio card next to other parts of the shell", () => {
+  const CARD = { w: 300, h: 160 };
+  const MENU = { left: 0, top: 80, right: 475, bottom: 234 };
+  const OSD = { left: 1768, top: 990, right: 1888, bottom: 1048 };
+
+  async function topAt(
+    area: typeof MENU,
+    side: "above" | "below",
+    window: { x: number; y: number; w: number; h: number },
+  ) {
+    const { module } = await loadWindowContext();
+    const geometry = { ...MONITOR, pid: 1, ...window };
+    const placement = module.computePlacement(geometry, CARD);
+    return module.clearOf(area, side, placement, geometry, CARD).marginTop;
+  }
+
+  test("moves below the window menu for a small window in the monitor's top left, so neither covers the other", async () => {
+    const small = { x: 21, y: 62, w: 400, h: 300 };
+    expect(await topAt(MENU, "below", small)).toBe(234 + 8);
+  });
+
+  test("moves above the OSD when its window reaches the monitor's bottom right, so neither covers the other", async () => {
+    const full = { x: 21, y: 62, w: 1878, h: 997 };
+    expect(await topAt(OSD, "above", full)).toBe(990 - 8 - 160);
+  });
+
+  test("stays in its window's corner when nothing is in the way", async () => {
+    const window = { x: 21, y: 62, w: 929, h: 997 };
+    const inCorner = 62 + 997 - 8 - 160;
+    expect(await topAt(MENU, "below", window)).toBe(inCorner);
+    expect(await topAt(OSD, "above", window)).toBe(inCorner);
+  });
+
+  test("knows the OSD's size from the stylesheet and its widest content, the fader", async () => {
     const osd = await import("../../assets/home/.config/ags/common/osd.ts");
-    const plate = cssRule("osd", ".osd-plate");
-    const px = (property: string) =>
-      Number(plate.match(new RegExp(`\\s${property}: (\\d+)px`))![1]);
-    expect(osd.OSD_HEIGHT_PX).toBe(
-      px("min-height") + 2 * (px("padding") + px("border")),
+    const css = readFileSync(
+      new URL(
+        "../../assets/home/.config/ags/components/osd/osd.css",
+        import.meta.url,
+      ),
+      "utf8",
     );
+    const px = (selector: string, pattern: RegExp) =>
+      Number(
+        css.split(`\n${selector} {`)[1]!.split("}")[0]!.match(pattern)![1],
+      );
+    const border = px(".osd-plate", /border: (\d+)px/);
+    const minHeight = px(".osd-plate", /min-height: (\d+)px/);
+    const paddingY = px(".osd-plate", /padding: (\d+)px/);
+    const paddingX = px(".osd-plate", /padding: \d+px (\d+)px/);
+    const track = px(".osd-fader-track", /min-width: (\d+)px/);
+    const iconAndGap = 18 + 8;
+    expect(osd.OSD_HEIGHT_PX).toBe(minHeight + 2 * (paddingY + border));
+    expect(osd.OSD_WIDTH_PX).toBe(iconAndGap + track + 2 * (paddingX + border));
+  });
+});
+
+describe("a card that Hyprland itself keeps on its window", () => {
+  const CARD = { w: 300, h: 160 };
+
+  async function offsetAt(x: number, y: number, w = 800, h = 600) {
+    const { module } = await loadWindowContext();
+    const geometry = { ...MONITOR, pid: 1, x, y, w, h };
+    const placement = module.computePlacement(geometry, CARD);
+    return module.offsetFromWindow(placement, geometry, CARD);
+  }
+
+  test("is placed from the window's corner, so its offset stays the same while the window is dragged", async () => {
+    expect(await offsetAt(100, 50)).toEqual({ x: 492, y: 432 });
+    expect(await offsetAt(640, 300)).toEqual({ x: 492, y: 432 });
+  });
+
+  test("gets the same place outside a small window as it would from the screen edge", async () => {
+    expect(await offsetAt(100, 50, 250, 140)).toEqual({ x: 258, y: 0 });
+    expect(await offsetAt(1640, 82, 250, 140)).toEqual({ x: -308, y: 0 });
+  });
+
+  test("is only used when the running Hyprland says it can, because an older one would put the card in the screen's corner", async () => {
+    const { module, hyprland } = await loadWindowContext();
+    expect(module.hyprlandKeepsLayersOnWindows()).toBe(false);
+    hyprland.version = { flags: ["nix"] };
+    expect(module.hyprlandKeepsLayersOnWindows()).toBe(false);
+    hyprland.version = { flags: ["nix", "layers-follow-windows"] };
+    expect(module.hyprlandKeepsLayersOnWindows()).toBe(true);
   });
 });
 
@@ -441,5 +580,50 @@ describe("reading pw-dump", () => {
     const { module } = await loadWindowContext();
     expect(module.parsePwDumpStreams("{not json")).toBeUndefined();
     expect(module.parsePwDumpStreams("{}")).toBeUndefined();
+  });
+});
+
+describe("the focused window's live geometry", () => {
+  test("is parsed from hyprctl's active window and its monitor", async () => {
+    const { module } = await loadWindowContext();
+    const monitors = [
+      { id: 1, x: 0, y: 0, width: 1920, height: 1080, name: "DP-1" },
+    ];
+    expect(
+      module.parseActiveWindow(
+        JSON.stringify({ at: [10, 20], size: [300, 200], monitor: 1, pid: 7 }),
+        monitors,
+      ),
+    ).toEqual({ pid: 7, x: 10, y: 20, w: 300, h: 200, ...MONITOR });
+    expect(module.parseActiveWindow("{}", monitors)).toBeNull();
+    expect(module.parseActiveWindow("not json", monitors)).toBeUndefined();
+  });
+
+  test("is asked for every frame while the card is open, because Hyprland sends no event while a window is dragged and the card must not trail behind", async () => {
+    const { module, glib, gio, hyprland } = await loadWindowContext();
+    const timesAsked = () =>
+      hyprland.asked.filter((q) => q === "j/activewindow").length;
+    hyprland.monitors = [
+      { id: 1, x: 0, y: 0, width: 1920, height: 1080, name: "DP-1" },
+    ];
+    hyprland.activeWindow = { at: [10, 20], size: [300, 200], monitor: 1 };
+    module.liveGeom.subscribe(() => {});
+    expect(timesAsked()).toBe(0);
+
+    module.setWindowContextOpen(true);
+    expect(timesAsked()).toBe(1);
+    await Promise.resolve();
+    expect(module.liveGeom()).toMatchObject({ x: 10, y: 20 });
+    glib.advanceFakeClock(7);
+    expect(timesAsked()).toBe(2);
+    expect(
+      gio.spawnedSubprocesses.filter((s) => s.argv[0] === "hyprctl"),
+    ).toEqual([]);
+
+    module.setWindowContextOpen(false);
+    await Promise.resolve();
+    glib.advanceFakeClock(70);
+    expect(timesAsked()).toBe(2);
+    expect(module.liveGeom()).toBeNull();
   });
 });

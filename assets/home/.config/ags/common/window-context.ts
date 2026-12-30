@@ -27,6 +27,7 @@ import {
 } from "./window-label";
 
 const TITLE_SETTLE_MS = 150;
+const ONE_FRAME_AT_144HZ_MS = 7;
 
 function scheduleOnce(delayMs: number, callback: () => void): number {
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
@@ -153,6 +154,229 @@ const defaultDevicePulse = createExternal(0, (set) => {
   const id = audio.defaultSpeaker.connect("notify::id", () => set(++tick));
   return () => audio.defaultSpeaker.disconnect(id);
 });
+
+export type Geom = {
+  pid: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  monX: number;
+  monY: number;
+  monW: number;
+  monH: number;
+  connector: string | null;
+};
+
+type MonitorShape = {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  name: string;
+};
+
+export function parseActiveWindow(
+  text: string,
+  monitors: MonitorShape[],
+): Geom | null | undefined {
+  let win: Record<string, unknown>;
+  try {
+    win = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!win || !Array.isArray(win.at) || !Array.isArray(win.size)) return null;
+  const monitor = monitors.find((m) => m.id === win.monitor);
+  if (!monitor) return null;
+  const [x, y] = win.at as [number, number];
+  const [w, h] = win.size as [number, number];
+  return {
+    pid: (win.pid as number) || 0,
+    x,
+    y,
+    w,
+    h,
+    monX: monitor.x,
+    monY: monitor.y,
+    monW: monitor.width,
+    monH: monitor.height,
+    connector: monitor.name,
+  };
+}
+
+export const liveGeom = createExternal<Geom | null>(null, (mut) => {
+  let source: number | null = null;
+  let disposed = false;
+  let inFlight = false;
+
+  function fetchActiveWindowOnce() {
+    if (disposed || inFlight) return;
+    inFlight = true;
+    hyprland.message_async("j/activewindow", (_h, result) => {
+      inFlight = false;
+      if (disposed || !windowContextOpen.peek()) return;
+      const geometry = parseActiveWindow(
+        hyprland.message_finish(result),
+        hyprland.get_monitors(),
+      );
+      if (geometry !== undefined) mut(geometry);
+    });
+  }
+
+  function pollOnlyWhileOpen() {
+    const shouldRun = !disposed && windowContextOpen.peek();
+    if (shouldRun && source == null) {
+      fetchActiveWindowOnce();
+      source = GLib.timeout_add(
+        GLib.PRIORITY_DEFAULT,
+        ONE_FRAME_AT_144HZ_MS,
+        () => {
+          if (disposed) return GLib.SOURCE_REMOVE;
+          fetchActiveWindowOnce();
+          return GLib.SOURCE_CONTINUE;
+        },
+      );
+    } else if (!shouldRun && source != null) {
+      GLib.source_remove(source);
+      source = null;
+      mut(null);
+    }
+  }
+
+  const unsub = windowContextOpen.subscribe(pollOnlyWhileOpen);
+  pollOnlyWhileOpen();
+
+  return () => {
+    disposed = true;
+    unsub();
+    if (source != null) {
+      GLib.source_remove(source);
+      source = null;
+    }
+  };
+});
+
+const GAP = 8;
+
+export type CardSize = { w: number; h: number };
+
+export type WindowContextPlacement = {
+  connector: string | null;
+  screenEdge: "left" | "right";
+  marginFromEdge: number;
+  marginTop: number;
+};
+
+export function computePlacement(
+  g: Geom | null,
+  card: CardSize,
+): WindowContextPlacement {
+  if (!g) {
+    return {
+      connector: null,
+      screenEdge: "left",
+      marginFromEdge: 0,
+      marginTop: 0,
+    };
+  }
+  const left = g.x - g.monX;
+  const top = g.y - g.monY;
+  const right = left + g.w;
+  const bottom = top + g.h;
+  const visibleLeft = Math.max(0, left);
+  const visibleTop = Math.max(0, top);
+  const visibleWidth = Math.min(g.monW, right) - visibleLeft;
+  const visibleHeight = Math.min(g.monH, bottom) - visibleTop;
+  const roomyWidth = card.w + 2 * GAP;
+  const roomyHeight = card.h + 2 * GAP;
+
+  const onScreenX = (x: number) => Math.max(0, Math.min(x, g.monW - card.w));
+  const onScreenY = (y: number) => Math.max(0, Math.min(y, g.monH - card.h));
+  const from = (
+    screenEdge: "left" | "right",
+    marginFromEdge: number,
+    y: number,
+  ) => ({
+    connector: g.connector,
+    screenEdge,
+    marginFromEdge,
+    marginTop: onScreenY(y),
+  });
+
+  if (visibleWidth >= roomyWidth && visibleHeight >= roomyHeight) {
+    return from(
+      "left",
+      visibleLeft + visibleWidth - GAP - card.w,
+      visibleTop + visibleHeight - GAP - card.h,
+    );
+  }
+  if (g.monW - right >= roomyWidth) return from("left", right + GAP, top);
+  if (left >= roomyWidth) return from("right", g.monW - left + GAP, top);
+  if (g.monH - bottom >= roomyHeight) {
+    return from("left", onScreenX(left), bottom + GAP);
+  }
+  if (top >= roomyHeight) {
+    return from("left", onScreenX(left), top - GAP - card.h);
+  }
+  return from("left", onScreenX(left + GAP), top + GAP);
+}
+
+export type ScreenArea = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+export function clearOf(
+  area: ScreenArea,
+  side: "above" | "below",
+  placement: WindowContextPlacement,
+  g: Geom | null,
+  card: CardSize,
+): WindowContextPlacement {
+  if (!g) return placement;
+  const left =
+    placement.screenEdge === "left"
+      ? placement.marginFromEdge
+      : g.monW - placement.marginFromEdge - card.w;
+  const overlaps =
+    left < area.right + GAP &&
+    left + card.w + GAP > area.left &&
+    placement.marginTop < area.bottom + GAP &&
+    placement.marginTop + card.h + GAP > area.top;
+  if (!overlaps) return placement;
+  const marginTop =
+    side === "below" ? area.bottom + GAP : area.top - GAP - card.h;
+  return { ...placement, marginTop };
+}
+
+export function offsetFromWindow(
+  placement: WindowContextPlacement,
+  g: Geom | null,
+  card: CardSize,
+): { x: number; y: number } {
+  if (!g) return { x: 0, y: 0 };
+  const left =
+    placement.screenEdge === "left"
+      ? placement.marginFromEdge
+      : g.monW - placement.marginFromEdge - card.w;
+  return {
+    x: left - (g.x - g.monX),
+    y: placement.marginTop - (g.y - g.monY),
+  };
+}
+
+export function hyprlandKeepsLayersOnWindows(): boolean {
+  try {
+    const { flags } = JSON.parse(hyprland.message("j/version"));
+    return Array.isArray(flags) && flags.includes("layers-follow-windows");
+  } catch {
+    return false;
+  }
+}
 
 export type StreamInfo = { pid: number; mediaName: string; playing: boolean };
 

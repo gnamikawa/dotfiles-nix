@@ -8,8 +8,7 @@ window.window-context-window {
   padding: 8px 12px;
   background-color: var(--ds-background-default);
   border: 1px solid var(--ds-border-default-gray);
-  border-right: none;
-  border-radius: var(--ds-radius-base) 0 0 var(--ds-radius-base);
+  border-radius: var(--ds-radius-base);
 }
 
 .window-context-header {

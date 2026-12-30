@@ -124,15 +124,23 @@ describe("the window menu's rows", () => {
     expect(two.windowMenu.menuWindows()).toHaveLength(2);
   });
 
-  test("fit the reserved height exactly when full, so the last row is never cut off", async () => {
+  test("take the space the stylesheet gives them, because the audio card is placed from these numbers", async () => {
     const { windowMenu } = await loadWindowMenu([]);
     const rowCss = cssRule(".window-menu-row");
     const frameCss = cssRule(".window-menu");
-    const row = rowCss.px("min-height") + 2 * rowCss.px("padding");
-    const frame = 2 * (frameCss.px("padding") + frameCss.px("border"));
-    expect(row).toBe(windowMenu.ROW_HEIGHT_PX);
-    expect(windowMenu.FULL_MENU_HEIGHT_PX).toBe(
-      windowMenu.VISIBLE_ROWS * row + frame,
+    const across = 2 * frameCss.px("padding");
+    const border = frameCss.px("border");
+    expect(rowCss.px("min-height") + 2 * rowCss.px("padding")).toBe(
+      windowMenu.ROW_HEIGHT_PX,
+    );
+    expect(windowMenu.menuHeight(2)).toBe(
+      2 * windowMenu.ROW_HEIGHT_PX + across + 2 * border,
+    );
+    expect(windowMenu.menuHeight(100)).toBe(
+      windowMenu.menuHeight(windowMenu.VISIBLE_ROWS),
+    );
+    expect(windowMenu.MENU_WIDTH_PX).toBe(
+      frameCss.px("min-width") + across + border,
     );
   });
 });
