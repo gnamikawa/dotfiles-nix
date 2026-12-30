@@ -17,6 +17,10 @@ describe("hyprland.lua", function()
 		assert.is_true(recorded.config.ecosystem.no_donation_nag)
 	end)
 
+	it("never writes Hyprland's random splash line on the background, because it reports nothing", function()
+		assert.is_true(recorded.config.misc.disable_splash_rendering)
+	end)
+
 	it("leaves Hyprland's own warnings on, because each one reports a problem to fix", function()
 		assert.is_nil(recorded.config.misc.disable_xdg_env_checks)
 		assert.is_nil(recorded.config.misc.disable_hyprland_guiutils_check)
