@@ -37,7 +37,7 @@ hl.config({
 		disable_hyprland_guiutils_check = true,
 		disable_watchdog_warning = true,
 		disable_scale_notification = true,
-		enable_anr_dialog = false,
+		enable_anr_dialog = true,
 	},
 
 	ecosystem = {

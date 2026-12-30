@@ -13,7 +13,7 @@ describe("hyprland.lua", function()
 	end)
 
 	it(
-		"shows none of Hyprland's own popups, because only apps and AGS may interrupt the desktop or its lock",
+		"shows none of Hyprland's news, donation or startup popups, because they interrupt the desktop for nothing",
 		function()
 			assert.is_true(recorded.config.ecosystem.no_update_news)
 			assert.is_true(recorded.config.ecosystem.no_donation_nag)
@@ -21,9 +21,12 @@ describe("hyprland.lua", function()
 			assert.is_true(recorded.config.misc.disable_hyprland_guiutils_check)
 			assert.is_true(recorded.config.misc.disable_watchdog_warning)
 			assert.is_true(recorded.config.misc.disable_scale_notification)
-			assert.is_false(recorded.config.misc.enable_anr_dialog)
 		end
 	)
+
+	it("still offers to close a frozen app, because that prompt is the one popup worth an interruption", function()
+		assert.is_true(recorded.config.misc.enable_anr_dialog)
+	end)
 
 	it("colours borders from the generated theme, so the border follows constants", function()
 		assert.is_string(recorded.config.general.col.active_border)
