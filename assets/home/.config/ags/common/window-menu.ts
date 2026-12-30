@@ -1,6 +1,6 @@
 import { createState } from "ags";
 import AstalHyprland from "gi://AstalHyprland";
-import { focusWindow } from "./hypr-dispatch";
+import { focusWindow, focusWindowKeepingCursor } from "./hypr-dispatch";
 
 const [state, set] = createState(false);
 export const windowMenuOpen = state;
@@ -39,7 +39,26 @@ export function peekClients(): AstalHyprland.Client[] {
     });
 }
 
-export const ROWS_PER_COLUMN = 4;
+export function focusClickedWindow(client: AstalHyprland.Client): void {
+  focusWindowKeepingCursor(addressOf(client), hyprland.cursorPosition);
+}
+
+export const ROWS_PER_COLUMN = 6;
+const MENU_FRAME_PX = 16;
+const COLUMN_WITHOUT_LABEL_PX = 62;
+const WIDEST_CHARACTER_PX = 8;
+const LONGEST_LABEL_CHARS = 28;
+const SHORTEST_READABLE_LABEL_CHARS = 3;
+
+export function labelCharsThatFit(windows: number, roomPx: number): number {
+  const columns = Math.ceil(windows / ROWS_PER_COLUMN);
+  const columnPx = (roomPx - MENU_FRAME_PX) / columns;
+  const chars = Math.floor(
+    (columnPx - COLUMN_WITHOUT_LABEL_PX) / WIDEST_CHARACTER_PX,
+  );
+  if (chars < SHORTEST_READABLE_LABEL_CHARS) return 0;
+  return Math.min(chars, LONGEST_LABEL_CHARS);
+}
 
 export function windowMenuColumns<W>(windows: W[]): W[][] {
   if (windows.length < 2) return [];

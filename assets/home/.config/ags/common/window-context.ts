@@ -261,35 +261,44 @@ export const liveGeom = createExternal<Geom | null>(null, (mut) => {
   };
 });
 
-const MENU_WIDTH_HINT = 340;
+const ROOM_FOR_THE_CARD = 400;
 const MENU_HEIGHT_HINT = 240;
 const GAP = 8;
 
 export type WindowContextPlacement = {
   connector: string | null;
-  marginLeft: number;
+  screenEdge: "left" | "right";
+  marginFromEdge: number;
   marginTop: number;
 };
 
 export function computePlacement(g: Geom | null): WindowContextPlacement {
-  if (!g) return { connector: null, marginLeft: 0, marginTop: 0 };
+  if (!g) {
+    return {
+      connector: null,
+      screenEdge: "left",
+      marginFromEdge: 0,
+      marginTop: 0,
+    };
+  }
   const localX = g.x - g.monX;
   const localY = g.y - g.monY;
   const rightEdge = localX + g.w;
-  const leftGap = localX;
-  const rightGap = g.monW - rightEdge;
-
-  let marginLeft: number;
-  if (rightGap >= MENU_WIDTH_HINT + GAP) {
-    marginLeft = rightEdge + GAP;
-  } else if (leftGap >= MENU_WIDTH_HINT + GAP) {
-    marginLeft = localX - MENU_WIDTH_HINT - GAP;
-  } else {
-    marginLeft = localX + GAP;
-  }
-
   const marginTop = Math.max(0, Math.min(localY, g.monH - MENU_HEIGHT_HINT));
-  return { connector: g.connector, marginLeft, marginTop };
+  const from = (screenEdge: "left" | "right", marginFromEdge: number) => ({
+    connector: g.connector,
+    screenEdge,
+    marginFromEdge,
+    marginTop,
+  });
+
+  if (g.monW - rightEdge >= ROOM_FOR_THE_CARD + GAP) {
+    return from("left", rightEdge + GAP);
+  }
+  if (localX >= ROOM_FOR_THE_CARD + GAP) {
+    return from("right", g.monW - localX + GAP);
+  }
+  return from("left", localX + GAP);
 }
 
 export type StreamInfo = { pid: number; mediaName: string; playing: boolean };

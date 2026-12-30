@@ -26,21 +26,31 @@ describe("placing the router card", () => {
         w: 800,
         h: 600,
       }),
-    ).toEqual({ connector: "DP-1", marginLeft: 908, marginTop: 50 });
+    ).toEqual({
+      connector: "DP-1",
+      screenEdge: "left",
+      marginFromEdge: 908,
+      marginTop: 50,
+    });
   });
 
-  test("goes left when the right side is too narrow", async () => {
+  test("goes left when the right side is too narrow, measured from the right screen edge, so the gap to a docked pip is the same however wide the card is", async () => {
     const { module } = await loadWindowContext();
     expect(
       module.computePlacement({
         ...MONITOR,
         pid: 1,
-        x: 1000,
-        y: 0,
-        w: 800,
-        h: 600,
-      }).marginLeft,
-    ).toBe(1000 - 340 - 8);
+        x: 1453,
+        y: 82,
+        w: 426,
+        h: 240,
+      }),
+    ).toEqual({
+      connector: "DP-1",
+      screenEdge: "right",
+      marginFromEdge: 1920 - 1453 + 8,
+      marginTop: 82,
+    });
   });
 
   test("overlays the window's corner when neither side fits, so a wrong size guess never clips the card", async () => {
@@ -53,7 +63,7 @@ describe("placing the router card", () => {
         y: 0,
         w: 1900,
         h: 600,
-      }).marginLeft,
+      }).marginFromEdge,
     ).toBe(18);
   });
 
@@ -69,7 +79,12 @@ describe("placing the router card", () => {
         w: 800,
         h: 600,
       }),
-    ).toEqual({ connector: "DP-1", marginLeft: 908, marginTop: 1080 - 240 });
+    ).toEqual({
+      connector: "DP-1",
+      screenEdge: "left",
+      marginFromEdge: 908,
+      marginTop: 1080 - 240,
+    });
   });
 });
 

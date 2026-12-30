@@ -13,7 +13,7 @@ export default function SystemMenu() {
         halign={Gtk.Align.CENTER}
         valign={Gtk.Align.CENTER}
       >
-        <label class="system-menu-heading" label="Sound output" xalign={0} />
+        <label class="system-menu-heading" label="System" xalign={0} />
         <AudioDevices scope="global" />
         <box class="system-menu-legend" spacing={24}>
           {VERB_COLUMNS.map((column) => (

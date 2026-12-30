@@ -2,11 +2,12 @@ import { createBinding, createComputed, With } from "ags";
 import { Gdk, Gtk } from "ags/gtk4";
 import AstalHyprland from "gi://AstalHyprland";
 import { onClickRelease } from "../../common/click";
-import { focusWindow } from "../../common/hypr-dispatch";
 import { lucideIcon } from "../../common/icons";
+import { PLATE_HEIGHT_PX } from "../../common/monitor-plate";
 import { isPip, windowIconName, windowLabel } from "../../common/window-label";
 import {
-  addressOf,
+  focusClickedWindow,
+  labelCharsThatFit,
   peekClients,
   windowMenuColumns,
 } from "../../common/window-menu";
@@ -27,9 +28,11 @@ function isInstalledIcon(name: string): boolean {
 function WindowRow({
   client,
   current,
+  labelChars,
 }: {
   client: AstalHyprland.Client;
   current: boolean;
+  labelChars: number;
 }) {
   const window = {
     class: client.get_class() || "",
@@ -38,19 +41,20 @@ function WindowRow({
   return (
     <box
       class={`window-menu-row ${current ? "current" : ""}`}
-      spacing={10}
-      $={(self) => onClickRelease(self, () => focusWindow(addressOf(client)))}
+      spacing={8}
+      $={(self) => onClickRelease(self, () => focusClickedWindow(client))}
     >
       <image
         iconName={windowIconName(window.class, isInstalledIcon)}
-        pixelSize={20}
+        pixelSize={16}
       />
       <label
+        visible={labelChars > 0}
         label={windowLabel(window)}
         xalign={0}
         hexpand
         ellipsize={3}
-        maxWidthChars={1}
+        maxWidthChars={labelChars}
       />
       <image
         class="window-menu-pip"
@@ -62,30 +66,38 @@ function WindowRow({
   );
 }
 
-export default function WindowMenu() {
+export default function WindowMenu({ roomPx }: { roomPx: number }) {
   const view = createComputed(() => {
     focusedWorkspace();
     clients();
+    const windows = peekClients();
     return {
-      columns: windowMenuColumns(peekClients()),
+      columns: windowMenuColumns(windows),
+      labelChars: labelCharsThatFit(windows.length, roomPx),
       currentAddress: focusedClient()?.address ?? null,
     };
   });
 
   return (
-    <box>
+    <box heightRequest={PLATE_HEIGHT_PX}>
       <With value={view}>
-        {({ columns, currentAddress }) =>
+        {({ columns, labelChars, currentAddress }) =>
           columns.length === 0 ? (
             <box />
           ) : (
-            <box class="window-menu" halign={Gtk.Align.START} spacing={8}>
+            <box
+              class="window-menu"
+              halign={Gtk.Align.START}
+              valign={Gtk.Align.START}
+              spacing={4}
+            >
               {columns.map((column) => (
                 <box orientation={Gtk.Orientation.VERTICAL}>
                   {column.map((client) => (
                     <WindowRow
                       client={client}
                       current={client.address === currentAddress}
+                      labelChars={labelChars}
                     />
                   ))}
                 </box>

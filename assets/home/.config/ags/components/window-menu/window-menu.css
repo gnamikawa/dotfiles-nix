@@ -4,19 +4,18 @@ window.window-menu-window {
 }
 
 .window-menu {
-  min-height: 136px;
-  padding: 8px 8px;
+  padding: 7px 7px;
   background-color: var(--ds-background-default);
   border: 1px solid var(--ds-border-default-gray);
   border-radius: var(--ds-radius-base);
 }
 
 .window-menu-row {
-  min-width: 300px;
-  min-height: 24px;
-  padding: 5px 8px;
-  border-radius: var(--ds-radius-base);
+  min-height: 19px;
+  padding: 2px 6px;
+  border-radius: 4px;
   color: var(--ds-text-secondary-gray);
+  font-size: 12px;
 }
 
 .window-menu-row:hover {

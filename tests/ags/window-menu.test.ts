@@ -92,12 +92,21 @@ describe("the peek's window list", () => {
 });
 
 describe("the window menu's columns", () => {
-  test("fill four rows and then start another column, so the menu grows sideways and never past the monitor plate", async () => {
+  test("fill six rows and then start another column, so the menu grows sideways and never past the monitor plate", async () => {
     const { windowMenu } = await loadWindowMenu([]);
-    expect(windowMenu.windowMenuColumns([1, 2, 3, 4, 5, 6])).toEqual([
-      [1, 2, 3, 4],
-      [5, 6],
+    expect(windowMenu.windowMenuColumns([1, 2, 3, 4, 5, 6, 7, 8])).toEqual([
+      [1, 2, 3, 4, 5, 6],
+      [7, 8],
     ]);
+  });
+
+  test("shorten their labels as windows pile up and drop them last, so the menu never runs off the screen", async () => {
+    const { windowMenu } = await loadWindowMenu([]);
+    const roomPx = 1698;
+    const chars = [2, 24, 48, 72, 96, 240].map((count) =>
+      windowMenu.labelCharsThatFit(count, roomPx),
+    );
+    expect(chars).toEqual([28, 28, 18, 9, 5, 0]);
   });
 
   test("are left out for a single window, because there is nothing to switch to", async () => {
@@ -105,7 +114,7 @@ describe("the window menu's columns", () => {
     expect(windowMenu.windowMenuColumns([1])).toEqual([]);
   });
 
-  test("stand exactly as tall as the monitor plate, so both edges line up", async () => {
+  test("stand exactly as tall as the monitor plate when full, so both edges line up", async () => {
     const { windowMenu } = await loadWindowMenu([]);
     const rule = (component: string, selector: string) => {
       const url = `../../assets/home/.config/ags/components/${component}/${component}.css`;
@@ -115,11 +124,27 @@ describe("the window menu's columns", () => {
         Number(body.match(new RegExp(`${property}: (\\d+)px`))?.[1] ?? 0);
       return px("min-height") + 2 * (px("padding") + px("border"));
     };
-    const menu = rule("window-menu", ".window-menu");
+    const frame = rule("window-menu", ".window-menu");
     const row = rule("window-menu", ".window-menu-row");
-    const frame = 2 * (8 + 1);
-    expect(menu).toBe(rule("monitor-id", ".monitor-plate"));
-    expect(row * windowMenu.ROWS_PER_COLUMN + frame).toBe(menu);
+    const plate =
+      await import("../../assets/home/.config/ags/common/monitor-plate.ts");
+    expect(plate.PLATE_HEIGHT_PX).toBe(rule("monitor-id", ".monitor-plate"));
+    expect(frame + row * windowMenu.ROWS_PER_COLUMN).toBe(
+      plate.PLATE_HEIGHT_PX,
+    );
+  });
+});
+
+describe("clicking a window in the menu", () => {
+  test("puts the cursor back where it was, because Hyprland moves it to the middle of the focused window", async () => {
+    const { windowMenu } = await loadWindowMenu([]);
+    const hyprland = await import("./stubs/gi/AstalHyprland.ts");
+    const gio = await import("./stubs/gi/Gio.ts");
+    hyprland.fakeHyprland.cursor_position = { x: 210, y: 930 };
+    windowMenu.focusClickedWindow({ address: "0xa" } as never);
+    expect(gio.spawnedSubprocesses[0]?.argv[2]).toMatch(
+      /hl\.dsp\.focus\(.*"address:0xa".*hl\.dsp\.cursor\.move\(\{ x = 210, y = 930 \}\)$/,
+    );
   });
 });
 

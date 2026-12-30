@@ -1,4 +1,8 @@
-import { cycleWindowMenu, setWindowMenuOpen } from "./window-menu";
+import {
+  cycleWindowMenu,
+  setWindowMenuOpen,
+  windowMenuOpen,
+} from "./window-menu";
 import {
   activateCursor,
   hideAudioCard,
@@ -34,6 +38,13 @@ export const ALT_DOUBLE_PRESS_MS = 350;
 
 type Reply = (response: string) => void;
 
+function openAltHoldPeek() {
+  setSystemMenuOpen(false);
+  setWindowMenuOpen(true);
+  showAudioCard("window");
+  enableFloatingDimmer();
+}
+
 function closeAltHoldPeek() {
   setWindowMenuOpen(false);
   hideAudioCard();
@@ -63,6 +74,13 @@ const HARDWARE_VERBS: Record<string, [() => unknown, string]> = {
 export function createRequestHandler(clock: () => number) {
   let lastAltPressAt = 0;
   let newestPeekRequest = 0;
+  let switchingWindows = false;
+
+  function switchWindow(direction: 1 | -1): void {
+    if (systemMenuOpen.peek()) openAltHoldPeek();
+    switchingWindows = windowMenuOpen.peek();
+    cycleWindowMenu(direction);
+  }
 
   function isOvertaken(pressOrder: string | undefined): boolean {
     const order = Number(pressOrder ?? newestPeekRequest);
@@ -84,7 +102,7 @@ export function createRequestHandler(clock: () => number) {
       case "window-menu-open": {
         const now = clock();
         const overtaken = isOvertaken(argv[1]);
-        if (systemMenuOpen.peek()) lastAltPressAt = 0;
+        if (systemMenuOpen.peek() || switchingWindows) lastAltPressAt = 0;
         if (now - lastAltPressAt < ALT_DOUBLE_PRESS_MS) {
           lastAltPressAt = 0;
           setSystemMenuOpen(false);
@@ -98,14 +116,12 @@ export function createRequestHandler(clock: () => number) {
           res("overtaken");
           return;
         }
-        setSystemMenuOpen(false);
-        setWindowMenuOpen(true);
-        showAudioCard("window");
-        enableFloatingDimmer();
+        openAltHoldPeek();
         res("open");
         return;
       }
       case "window-menu-close":
+        switchingWindows = false;
         if (isOvertaken(argv[1])) {
           res("overtaken");
           return;
@@ -114,11 +130,11 @@ export function createRequestHandler(clock: () => number) {
         res("close");
         return;
       case "window-menu-next":
-        cycleWindowMenu(1);
+        switchWindow(1);
         res("next");
         return;
       case "window-menu-prev":
-        cycleWindowMenu(-1);
+        switchWindow(-1);
         res("prev");
         return;
       case "window-context-cursor-up":
@@ -151,12 +167,17 @@ export function createRequestHandler(clock: () => number) {
           res("overtaken");
           return;
         }
+        if (switchingWindows) {
+          res("switching");
+          return;
+        }
         closeAltHoldPeek();
         setSystemMenuOpen(true);
         showAudioCard("global");
         res("open");
         return;
       case "system-menu-close":
+        switchingWindows = false;
         if (isOvertaken(argv[1])) {
           res("overtaken");
           return;

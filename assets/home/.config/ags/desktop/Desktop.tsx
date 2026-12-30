@@ -34,6 +34,8 @@ const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
 const MARGIN_CLEARING_THE_BAR = 80;
 const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
 const GAP_BESIDE_THE_PLATE = 12;
+const RIGHT_OF_THE_PLATE =
+  HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + PLATE_WIDTH_PX + GAP_BESIDE_THE_PLATE;
 
 function openOnFocusedMonitorOnly(open: Accessor<boolean>, connector: string) {
   return createComputed(
@@ -85,14 +87,16 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       exclusivity={Astal.Exclusivity.IGNORE}
       anchor={BOTTOM | LEFT}
       marginBottom={HUD_CORNER_MARGIN_OFF_THE_TILE_GAP}
-      marginLeft={
-        HUD_CORNER_MARGIN_OFF_THE_TILE_GAP +
-        PLATE_WIDTH_PX +
-        GAP_BESIDE_THE_PLATE
-      }
+      marginLeft={RIGHT_OF_THE_PLATE}
       application={app}
     >
-      <WindowMenu />
+      <WindowMenu
+        roomPx={
+          gdkmonitor.geometry.width -
+          RIGHT_OF_THE_PLATE -
+          HUD_CORNER_MARGIN_OFF_THE_TILE_GAP
+        }
+      />
     </window>
   ) : (
     <></>
@@ -102,7 +106,7 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   let window: Astal.Window;
   const connector = gdkmonitor.connector;
-  const { TOP, LEFT } = Astal.WindowAnchor;
+  const { TOP, LEFT, RIGHT } = Astal.WindowAnchor;
 
   onCleanup(() => window.destroy());
 
@@ -115,7 +119,10 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
     return isOpen && forThisWindow && hasAudio && isHere;
   });
   const marginTop = placement((p) => p.marginTop);
-  const marginLeft = placement((p) => p.marginLeft);
+  const marginFromEdge = placement((p) => p.marginFromEdge);
+  const anchor = placement(
+    (p) => TOP | (p.screenEdge === "right" ? RIGHT : LEFT),
+  );
 
   return connector ? (
     <window
@@ -127,9 +134,10 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       gdkmonitor={gdkmonitor}
       layer={Astal.Layer.OVERLAY}
       exclusivity={Astal.Exclusivity.IGNORE}
-      anchor={TOP | LEFT}
+      anchor={anchor}
       marginTop={marginTop}
-      marginLeft={marginLeft}
+      marginLeft={marginFromEdge}
+      marginRight={marginFromEdge}
       application={app}
     >
       <WindowContext />

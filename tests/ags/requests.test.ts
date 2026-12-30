@@ -193,6 +193,53 @@ describe("adding Shift to a held Alt", () => {
   });
 });
 
+describe("switching windows with Tab", () => {
+  test("keeps the window menu up when Shift is added to go backwards, because Shift alone would open the system menu over it", async () => {
+    const { send, windowMenu, systemMenu } = await loadRequests();
+    send("window-menu-open");
+    send("window-menu-next");
+    expect(send("system-menu-open")).toEqual(["switching"]);
+    send("window-menu-prev");
+    expect([windowMenu.windowMenuOpen(), systemMenu.systemMenuOpen()]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  test("replaces the system menu when Tab comes after Alt+Shift, so going backwards can also be the first step", async () => {
+    const { send, windowMenu, windowContext, systemMenu } =
+      await loadRequests();
+    send("system-menu-open");
+    send("window-menu-prev");
+    expect([windowMenu.windowMenuOpen(), systemMenu.systemMenuOpen()]).toEqual([
+      true,
+      false,
+    ]);
+    expect(windowContext.audioScope()).toBe("window");
+  });
+
+  test("never counts letting go of Shift as a double Alt press, so going backwards quickly does not move the PiP", async () => {
+    const { send, advance } = await loadRequests();
+    send("window-menu-open");
+    advance(50);
+    send("window-menu-next");
+    send("system-menu-open");
+    advance(50);
+    expect(send("window-menu-open")).toEqual(["open"]);
+  });
+
+  test.each(["window-menu-close", "system-menu-close"])(
+    "ends when Alt is released with %s, so the next Alt+Shift opens the system menu again",
+    async (release) => {
+      const { send } = await loadRequests();
+      send("window-menu-open");
+      send("window-menu-next");
+      send(release);
+      expect(send("system-menu-open")).toEqual(["open"]);
+    },
+  );
+});
+
 describe("the other overlays", () => {
   test("the system menu replaces the Alt-hold peek, and releasing Shift reopens the peek", async () => {
     const { send, windowMenu, systemMenu, advance } = await loadRequests();

@@ -1,5 +1,5 @@
 import Gio from "gi://Gio?version=2.0";
-import { buildFocus, buildSetProp } from "./hypr-dispatch-builders";
+import { buildRestoreTail } from "./hypr-dispatch-builders";
 
 export {
   buildFocus,
@@ -45,7 +45,14 @@ export function sendBatch(luaCalls: string[]): void {
 }
 
 export function focusWindow(address: string): void {
-  sendBatch([buildSetProp(address, "no_focus", "false"), buildFocus(address)]);
+  sendBatch(buildRestoreTail(address, null));
+}
+
+export function focusWindowKeepingCursor(
+  address: string,
+  cursor: { x: number; y: number } | null,
+): void {
+  sendBatch(buildRestoreTail(address, cursor));
 }
 
 export function execCmd(cmd: string): void {
