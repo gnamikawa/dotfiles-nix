@@ -23,7 +23,7 @@ try {
       "moz-src:///toolkit/components/pictureinpicture/PictureInPicture.sys.mjs",
     );
     const wait = (/** @type {number} */ ms) =>
-      // @ts-expect-error Firefox marks the optional third argument as required.
+      // @ts-ignore TypeScript 7 reads the optional third argument as required.
       new Promise((resolve) => setTimeout(resolve, ms));
 
     const mayHaveVideo = (/** @type {BrowserWindow.MozTabbrowserTab} */ tab) =>
