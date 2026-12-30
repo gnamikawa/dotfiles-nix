@@ -319,6 +319,31 @@ export function computePlacement(
   return from("left", onScreenX(left + GAP), top + GAP);
 }
 
+export function offsetFromWindow(
+  placement: WindowContextPlacement,
+  g: Geom | null,
+  card: CardSize,
+): { x: number; y: number } {
+  if (!g) return { x: 0, y: 0 };
+  const left =
+    placement.screenEdge === "left"
+      ? placement.marginFromEdge
+      : g.monW - placement.marginFromEdge - card.w;
+  return {
+    x: left - (g.x - g.monX),
+    y: placement.marginTop - (g.y - g.monY),
+  };
+}
+
+export function hyprlandKeepsLayersOnWindows(): boolean {
+  try {
+    const { flags } = JSON.parse(hyprland.message("j/version"));
+    return Array.isArray(flags) && flags.includes("layers-follow-windows");
+  } catch {
+    return false;
+  }
+}
+
 export type StreamInfo = { pid: number; mediaName: string; playing: boolean };
 
 type StreamShape = { id: number; state: number };

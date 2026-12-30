@@ -20,7 +20,9 @@ import {
   audioScope,
   computePlacement,
   focusedStreams,
+  hyprlandKeepsLayersOnWindows,
   liveGeom,
+  offsetFromWindow,
   windowContextOpen,
 } from "../common/window-context";
 import { runnerOpen } from "../common/runner";
@@ -32,6 +34,8 @@ import { pairingCardOpen, pairingRequest } from "../common/pairing";
 const hyprland = AstalHyprland.get_default();
 const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
 const clients = createBinding(hyprland, "clients");
+
+const cardFollowsItsWindow = hyprlandKeepsLayersOnWindows();
 
 const MARGIN_CLEARING_THE_BAR = 80;
 const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
@@ -121,9 +125,19 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
   onCleanup(() => window?.destroy());
 
-  const placement = createComputed(() =>
-    computePlacement(liveGeom(), naturalSizeOf(window?.get_child() ?? null)),
-  );
+  const placement = createComputed(() => {
+    const geometry = liveGeom();
+    const card = naturalSizeOf(window?.get_child() ?? null);
+    const onScreen = computePlacement(geometry, card);
+    if (!cardFollowsItsWindow) return onScreen;
+    const offset = offsetFromWindow(onScreen, geometry, card);
+    return {
+      connector: onScreen.connector,
+      screenEdge: "left" as const,
+      marginFromEdge: offset.x,
+      marginTop: offset.y,
+    };
+  });
   const openWhereItsAudioIs = createComputed(() => {
     const isOpen = windowContextOpen();
     const forThisWindow = audioScope() === "window";
@@ -142,7 +156,11 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       $={(self) => (window = self)}
       visible={openWhereItsAudioIs}
       class="window-context-window"
-      namespace="ags-window-context"
+      namespace={
+        cardFollowsItsWindow
+          ? "ags-window-context@focused-window"
+          : "ags-window-context"
+      }
       name={`window-context-${connector}`}
       gdkmonitor={gdkmonitor}
       layer={Astal.Layer.OVERLAY}

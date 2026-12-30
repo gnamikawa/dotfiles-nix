@@ -1,0 +1,106 @@
+diff --git a/src/desktop/view/LayerSurface.cpp b/src/desktop/view/LayerSurface.cpp
+index 2143d5a..26f8d48 100644
+--- a/src/desktop/view/LayerSurface.cpp
++++ b/src/desktop/view/LayerSurface.cpp
+@@ -1,4 +1,6 @@
+ #include "LayerSurface.hpp"
++#include "Window.hpp"
++#include "../Workspace.hpp"
+ #include "../state/FocusState.hpp"
+ #include "../state/FadingOutState.hpp"
+ #include "../state/LayerState.hpp"
+@@ -424,6 +426,38 @@ MONITORID CLayerSurface::monitorID() {
+     return m_monitor ? m_monitor->m_id : MONITOR_INVALID;
+ }
+ 
++bool CLayerSurface::followsFocusedWindow() const {
++    return m_namespace.ends_with("@focused-window");
++}
++
++Vector2D CLayerSurface::positionOnFocusedWindow() const {
++    const auto PWINDOW = Desktop::focusState()->window();
++
++    if (!PWINDOW || !m_layerSurface)
++        return m_geometry.pos();
++
++    const auto&    MARGIN    = m_layerSurface->m_current.margin;
++    const Vector2D WORKSPACE = PWINDOW->m_workspace && !PWINDOW->m_pinned ? PWINDOW->m_workspace->m_renderOffset->value() : Vector2D{};
++
++    return PWINDOW->position(IGeometric::GEOMETRIC_CURRENT) + WORKSPACE + Vector2D(MARGIN.left, MARGIN.top);
++}
++
++void CLayerSurface::moveWithFocusedWindow() {
++    if (!visible() || !followsFocusedWindow())
++        return;
++
++    const auto POS = positionOnFocusedWindow();
++
++    if (m_realPosition->value() == POS && m_realPosition->goal() == POS)
++        return;
++
++    g_pHyprRenderer->damageBox(geometricBox(IGeometric::GEOMETRIC_CURRENT).expand(1));
++    m_realPosition->setValueAndWarp(POS);
++    m_geometry = CBox{POS, m_geometry.size()}.round();
++    m_position = m_geometry.pos();
++    g_pHyprRenderer->damageBox(geometricBox(IGeometric::GEOMETRIC_CURRENT).expand(1));
++}
++
+ pid_t CLayerSurface::getPID() {
+     pid_t PID = -1;
+ 
+diff --git a/src/desktop/view/LayerSurface.hpp b/src/desktop/view/LayerSurface.hpp
+index ce5791c..1532d04 100644
+--- a/src/desktop/view/LayerSurface.hpp
++++ b/src/desktop/view/LayerSurface.hpp
+@@ -75,6 +75,10 @@ namespace Desktop::View {
+         void                                    onCommit();
+         MONITORID                               monitorID();
+ 
++        bool                                    followsFocusedWindow() const;
++        Vector2D                                positionOnFocusedWindow() const;
++        void                                    moveWithFocusedWindow();
++
+       private:
+         struct {
+             CHyprSignalListener destroy;
+diff --git a/src/helpers/SystemInfo.cpp b/src/helpers/SystemInfo.cpp
+index 1cc9db0..ea31410 100644
+--- a/src/helpers/SystemInfo.cpp
++++ b/src/helpers/SystemInfo.cpp
+@@ -131,7 +131,7 @@ std::string SystemInfo::getVersion(eHyprCtlOutputFormat fmt) {
+         result += "\"no xwayland\",";
+ #endif
+ #ifdef BUILT_WITH_NIX
+-        result += "\"nix\",";
++        result += "\"nix\",\"layers-follow-windows\",";
+ #endif
+ 
+         trimTrailingComma(result);
+diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
+index 249f084..193797c 100644
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -2068,6 +2068,13 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
+             pMonitor->m_activeWorkspace->m_space->recalculate(Layout::RECALCULATE_REASON_RENDER_MONITOR);
+     }
+ 
++    for (auto const& la : pMonitor->m_layerSurfaceLayers) {
++        for (auto const& ls : la) {
++            if (ls)
++                ls->moveWithFocusedWindow();
++        }
++    }
++
+     // needsFrame can be cleared by commits that didnt consume our damage like a
+     // commit while a pageflip was in flight, so pending damage must keep the frame alive.
+     if (!pMonitor->m_output->needsFrame && pMonitor->m_forceFullFrames == 0 && !pMonitor->m_damage.hasChanged())
+@@ -2657,6 +2664,9 @@ void IHyprRenderer::arrangeLayerArray(PHLMONITOR pMonitor, const std::vector<PHL
+             continue;
+         }
+ 
++        if (ls->followsFocusedWindow())
++            box = CBox{ls->positionOnFocusedWindow(), box.size()};
++
+         box.round(); // fix rounding errors
+ 
+         ls->m_geometry = box;

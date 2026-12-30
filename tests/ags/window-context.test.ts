@@ -88,6 +88,36 @@ describe("placing the audio card", () => {
   });
 });
 
+describe("a card that Hyprland itself keeps on its window", () => {
+  const CARD = { w: 300, h: 160 };
+
+  async function offsetAt(x: number, y: number, w = 800, h = 600) {
+    const { module } = await loadWindowContext();
+    const geometry = { ...MONITOR, pid: 1, x, y, w, h };
+    const placement = module.computePlacement(geometry, CARD);
+    return module.offsetFromWindow(placement, geometry, CARD);
+  }
+
+  test("is placed from the window's corner, so its offset stays the same while the window is dragged", async () => {
+    expect(await offsetAt(100, 50)).toEqual({ x: 8, y: 8 });
+    expect(await offsetAt(640, 300)).toEqual({ x: 8, y: 8 });
+  });
+
+  test("gets the same place outside a small window as it would from the screen edge", async () => {
+    expect(await offsetAt(100, 50, 250, 140)).toEqual({ x: 258, y: 0 });
+    expect(await offsetAt(1640, 82, 250, 140)).toEqual({ x: -308, y: 0 });
+  });
+
+  test("is only used when the running Hyprland says it can, because an older one would put the card in the screen's corner", async () => {
+    const { module, hyprland } = await loadWindowContext();
+    expect(module.hyprlandKeepsLayersOnWindows()).toBe(false);
+    hyprland.version = { flags: ["nix"] };
+    expect(module.hyprlandKeepsLayersOnWindows()).toBe(false);
+    hyprland.version = { flags: ["nix", "layers-follow-windows"] };
+    expect(module.hyprlandKeepsLayersOnWindows()).toBe(true);
+  });
+});
+
 describe("a window without sound", () => {
   test("has no streams to show, so its card stays hidden", async () => {
     const { module, hyprland } = await loadWindowContext();

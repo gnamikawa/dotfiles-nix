@@ -191,6 +191,9 @@
           import ./tests/ags-shell-bundles-with-the-geistdesign-import.nix
             { inherit pkgs geistdesign agsPackages; };
         ags-tests = import ./tests/ags-tests.nix { inherit pkgs; };
+        audio-card-stays-on-a-dragged-window = import ./tests/audio-card-stays-on-a-dragged-window.nix {
+          inherit pkgs;
+        };
         bluetooth-agent-still-answers-after-garbage-collection =
           import ./tests/bluetooth-agent-still-answers-after-garbage-collection.nix
             { inherit pkgs agsPackages; };
