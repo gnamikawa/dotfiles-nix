@@ -206,11 +206,11 @@ the program the Bluetooth daemon asks, so no notification is involved.
 
 ### Notification stack
 
-Where the desktop shell shows what apps have to say: plain lines of text in the
-bottom-right corner of the focused monitor, modelled on Neovim's messages (the
-"mini" view of noice.nvim). The first message sits at the bottom and each newer
-one lands on top. A message leaves by itself after a few seconds, a critical one
-stays until dismissed, and none is kept afterwards.
+Where the desktop shell shows what apps have to say: one Geist card per message,
+text only, in the bottom-right corner of the focused monitor. It stacks the way
+Neovim's messages do: the first sits at the bottom and each newer one lands on
+top. A message leaves by itself after a few seconds, a critical one stays until
+dismissed, and none is kept afterwards.
 
 ### Etc space
 

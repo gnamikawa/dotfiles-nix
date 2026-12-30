@@ -2,7 +2,8 @@ import { createComputed, createState } from "ags";
 import GLib from "gi://GLib?version=2.0";
 
 export const SHOWN_MS = 5000;
-export const MOST_SHOWN_AT_ONCE = 10;
+export const MOST_SHOWN_AT_ONCE = 5;
+export const CARD_GAP_PX = 8;
 
 export type Urgency = "low" | "normal" | "critical";
 

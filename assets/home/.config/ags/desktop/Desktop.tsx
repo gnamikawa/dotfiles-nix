@@ -39,7 +39,7 @@ import { systemMenuOpen } from "../common/system-menu";
 import { workspaceVizOpen } from "../common/workspace-viz";
 import { OSD_HEIGHT_PX, OSD_WIDTH_PX, osdOpen } from "../common/osd";
 import { pairingCardOpen, pairingRequest } from "../common/pairing";
-import { notificationStackOpen } from "../common/notifications";
+import { CARD_GAP_PX, notificationStackOpen } from "../common/notifications";
 
 const hyprland = AstalHyprland.get_default();
 const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
@@ -365,8 +365,8 @@ function NotificationsSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
   const marginClearingTheOsd = createComputed(() =>
     osdOpen() && findPrimaryMonitor()?.connector === connector
-      ? 2 * HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + OSD_HEIGHT_PX
-      : 0,
+      ? HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + OSD_HEIGHT_PX + CARD_GAP_PX
+      : HUD_CORNER_MARGIN_OFF_THE_TILE_GAP,
   );
 
   return connector ? (
@@ -381,6 +381,7 @@ function NotificationsSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       exclusivity={Astal.Exclusivity.IGNORE}
       anchor={BOTTOM | RIGHT}
       marginBottom={marginClearingTheOsd}
+      marginRight={HUD_CORNER_MARGIN_OFF_THE_TILE_GAP}
       application={app}
     >
       <Notifications />

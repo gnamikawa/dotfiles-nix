@@ -2,25 +2,32 @@ window.notifications-window {
   background: transparent;
 }
 
-.notifications {
-  padding: 4px 8px;
+.notifications-card {
+  min-width: 328px;
+  padding: 12px 16px;
   color: var(--ds-text-primary-gray);
-  font-family: monospace;
-  background-color: color-mix(
-    in srgb,
-    var(--ds-background-default) 70%,
-    transparent
-  );
+  background-color: var(--ds-background-default);
+  border: 1px solid var(--ds-border-default-gray);
+  border-radius: var(--ds-radius-elevation-small);
 }
 
-.notifications-message.low {
+.notifications-body {
   color: var(--ds-text-secondary-gray);
 }
 
-.notifications-message.critical {
+.notifications-card.low {
+  color: var(--ds-text-secondary-gray);
+}
+
+.notifications-card.critical {
+  background-color: var(--ds-component-background-default-red);
+  border-color: var(--ds-border-default-red);
+}
+
+.notifications-card.critical .notifications-title {
   color: var(--ds-text-secondary-red);
 }
 
-.notifications-message.normal .notifications-body {
-  color: var(--ds-text-secondary-gray);
+.notifications-card.critical .notifications-body {
+  color: var(--ds-text-primary-red);
 }
