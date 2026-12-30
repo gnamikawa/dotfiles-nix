@@ -11,6 +11,7 @@ import { systemMenuOpen } from "../../common/system-menu";
 import { Card } from "../notifications/Notifications";
 
 const PART_OF_A_PAGE_PER_STEP = 0.5;
+const TALLEST_PX = 480;
 
 function arrivalTime(unixSeconds: number): string {
   const arrived = GLib.DateTime.new_from_unix_local(unixSeconds);
@@ -46,9 +47,10 @@ export default function NotificationHistory() {
       valign={Gtk.Align.END}
       hscrollbarPolicy={Gtk.PolicyType.NEVER}
       propagateNaturalHeight
+      maxContentHeight={TALLEST_PX}
       $={(self) => (scroller = self)}
     >
-      <box>
+      <box class="notification-history-beside-scrollbar">
         <With value={messages}>
           {(shown) => (
             <box

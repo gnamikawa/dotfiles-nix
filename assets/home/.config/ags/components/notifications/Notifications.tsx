@@ -31,15 +31,22 @@ export function Card({
         if (onClick) onClickRelease(self, onClick);
       }}
     >
-      <label
-        class="notifications-title text-button-14"
-        visible={message.summary !== ""}
-        label={message.summary}
-        xalign={0}
-        hexpand
-        ellipsize={ELLIPSIZE_END}
-        maxWidthChars={NEVER_WIDEN_THE_CARD}
-      />
+      <box spacing={8}>
+        <label
+          class="notifications-title text-button-14"
+          visible={message.summary !== ""}
+          label={message.summary}
+          xalign={0}
+          hexpand
+          ellipsize={ELLIPSIZE_END}
+          maxWidthChars={NEVER_WIDEN_THE_CARD}
+        />
+        <label
+          class="notifications-time text-label-12"
+          visible={time !== undefined}
+          label={time ?? ""}
+        />
+      </box>
       <label
         class="notifications-body text-copy-13"
         visible={message.body !== ""}
@@ -51,12 +58,6 @@ export function Card({
         lines={MOST_BODY_LINES}
         ellipsize={ELLIPSIZE_END}
         maxWidthChars={NEVER_WIDEN_THE_CARD}
-      />
-      <label
-        class="notifications-time text-label-12"
-        visible={time !== undefined}
-        label={time ?? ""}
-        xalign={0}
       />
     </box>
   );

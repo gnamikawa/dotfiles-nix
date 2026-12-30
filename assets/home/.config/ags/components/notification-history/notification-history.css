@@ -1,5 +1,33 @@
 .notification-history {
-  margin: 8px;
+  margin: 8px -8px 8px 8px;
+}
+
+.notification-history-beside-scrollbar {
+  padding-right: 16px;
+}
+
+.notification-history undershoot.top,
+.notification-history undershoot.bottom {
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: left;
+  background-size: calc(100% - 16px) 100%;
+}
+
+.notification-history undershoot.top {
+  background-image: linear-gradient(
+    to bottom,
+    var(--ds-background-default),
+    transparent
+  );
+}
+
+.notification-history undershoot.bottom {
+  background-image: linear-gradient(
+    to top,
+    var(--ds-background-default),
+    transparent
+  );
 }
 
 .notification-history-empty {
