@@ -231,6 +231,10 @@
               inherit pkgs;
               firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
             };
+        firefox-pops-out-every-playing-video = import ./tests/firefox-pops-out-every-playing-video.nix {
+          inherit pkgs;
+          firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
+        };
         fspy-runs-without-network = import ./tests/fspy-runs-without-network.nix { inherit pkgs fspy; };
         shell-scripts = import ./tests/shell-scripts.nix { inherit pkgs; };
         lucide-icons-carry-their-own-colour = import ./tests/lucide-icons-carry-their-own-colour.nix {

@@ -254,6 +254,13 @@ on a tab pop-out. Every Firefox PiP is a Satellite window in this repository's
 vocabulary; the four states below name the poses the window-orchestrator
 recognises for one.
 
+### Parked browser window
+
+A Firefox window whose every tab is popped out as a Firefox PiP. It has nothing
+left to show, so the desktop shell moves it to the Etc space, without showing
+that space or taking focus, and brings it back to the workspace it came from
+once one of its PiPs closes or another tab opens in it. Its videos keep playing.
+
 ### Primary PiP
 
 The single Firefox PiP occupying the top-right docked pose on the primary output

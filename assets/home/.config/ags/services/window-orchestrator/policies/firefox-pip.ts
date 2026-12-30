@@ -19,7 +19,7 @@ const config = loadConfig();
 
 type Named = { initialClass: string; initialTitle: string };
 
-function isPipClient(client: Named): boolean {
+export function isPipClient(client: Named): boolean {
   return (
     client.initialClass === CLASS_MATCH &&
     client.initialTitle.startsWith(TITLE_MATCH)

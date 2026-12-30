@@ -15,6 +15,7 @@ hl.bind(win .. " + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(win .. " + T", hl.dsp.exec_cmd("kitty -e bash -lc yazi"))
 hl.bind(win .. " + E", hl.dsp.exec_cmd("thunar"))
 hl.bind(win .. " + B", hl.dsp.exec_cmd(os.getenv("BROWSER") or "xdg-open about:blank"))
+hl.bind(win .. " + P", hl.dsp.exec_cmd("ags request pips-pop-out >/dev/null"))
 hl.bind(win .. " + SPACE", hl.dsp.exec_cmd("fcitx5-remote -t"))
 
 hl.bind(mod .. " + Shift_L", inPressOrder("system-menu-open"))

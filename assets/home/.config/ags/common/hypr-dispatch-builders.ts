@@ -69,7 +69,7 @@ export function buildSetProp(
 
 export function buildMoveWindowToWorkspaceSilent(
   address: string,
-  workspaceId: number,
+  workspace: number | string,
 ): string {
-  return `hl.dsp.window.move({ window = ${windowSelector(address)}, workspace = ${workspaceId}, silent = true })`;
+  return `hl.dsp.window.move({ window = ${windowSelector(address)}, workspace = ${JSON.stringify(workspace)}, follow = false })`;
 }

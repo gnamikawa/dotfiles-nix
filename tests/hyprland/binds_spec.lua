@@ -194,6 +194,13 @@ describe("Shift on an audio key", function()
 	end)
 end)
 
+describe("popping out videos", function()
+	it("is one key from anywhere, because switching to each tab in turn was the chore", function()
+		local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+		assert.matches("pips%-pop%-out", hl.commandOf(hl.bindFor(recorded, "SUPER + P")))
+	end)
+end)
+
 describe("shared binds", function()
 	local shared = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 

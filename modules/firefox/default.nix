@@ -59,15 +59,18 @@ let
     newElementCount = 2;
   };
 
-  firefoxThatTiesSoundToWindows = bleedingEdge.firefox.override {
+  firefoxTheDesktopCanSteer = bleedingEdge.firefox.override {
     extraAutoConfig = ''pref("general.config.sandbox_enabled", false);'';
-    extraPrefsFiles = [ "${./tie-sound-to-windows.js}" ];
+    extraPrefsFiles = [
+      "${./tie-sound-to-windows.js}"
+      "${./pop-out-videos.js}"
+    ];
   };
 in
 {
   programs.firefox = {
     enable = true;
-    package = config.lib.nixGL.wrap firefoxThatTiesSoundToWindows;
+    package = config.lib.nixGL.wrap firefoxTheDesktopCanSteer;
     nativeMessagingHosts = [ pkgs.keepassxc ];
     configPath = ".mozilla/firefox";
     profiles.minimal = {

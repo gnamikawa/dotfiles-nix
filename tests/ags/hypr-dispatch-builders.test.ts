@@ -72,7 +72,7 @@ describe("placement", () => {
 
   test("moves a window to another workspace silently, so the active workspace stays put", () => {
     expect(buildMoveWindowToWorkspaceSilent("0xa", 7)).toBe(
-      'hl.dsp.window.move({ window = "address:0xa", workspace = 7, silent = true })',
+      'hl.dsp.window.move({ window = "address:0xa", workspace = 7, follow = false })',
     );
   });
 
