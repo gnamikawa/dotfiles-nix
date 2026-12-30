@@ -14,7 +14,7 @@ import Osd from "../components/osd/Osd";
 import PairingCard from "../components/pairing-card/PairingCard";
 import { findPrimaryMonitor } from "../common/monitors";
 import { PLATE_WIDTH_PX } from "../common/monitor-plate";
-import { windowMenuOpen } from "../common/window-menu";
+import { menuWindows, windowMenuOpen } from "../common/window-menu";
 import {
   audioScope,
   computePlacement,
@@ -30,6 +30,7 @@ import { pairingCardOpen, pairingRequest } from "../common/pairing";
 
 const hyprland = AstalHyprland.get_default();
 const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
+const clients = createBinding(hyprland, "clients");
 
 const MARGIN_CLEARING_THE_BAR = 80;
 const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
@@ -77,11 +78,15 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   onCleanup(() => window.destroy());
 
   const open = openOnFocusedMonitorOnly(windowMenuOpen, connector ?? "");
+  const openWithSomethingToSwitchTo = createComputed(() => {
+    clients();
+    return open() && menuWindows().length > 0;
+  });
 
   return connector ? (
     <window
       $={(self) => (window = self)}
-      visible={open}
+      visible={openWithSomethingToSwitchTo}
       class="window-menu-window"
       namespace="ags-window-menu"
       name={`window-menu-${connector}`}
