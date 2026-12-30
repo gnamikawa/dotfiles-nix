@@ -1,16 +1,55 @@
 import glob
+import http.server
 import json
 import os
 import re
 import socket
 import stat
 import sys
+import threading
 import time
 
 from marionette import firefox_chrome
 
 firefox, media_directory = sys.argv[1:]
 MEDIA = f"file://{media_directory}"
+
+PAGE_DELAY_S = 6
+BYTES_BEFORE_THE_STALL = 200_000
+
+
+class SlowSite(http.server.BaseHTTPRequestHandler):
+    """Serve a page late, and a video that stalls soon after its header."""
+
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        """Answer with the page or with the start of the video."""
+        is_page = self.path.endswith(".html")
+        if is_page:
+            time.sleep(PAGE_DELAY_S)
+            body = b"<title>Slow video</title><video src=clip.webm></video>"
+        else:
+            with open(f"{media_directory}/clip.webm", "rb") as clip:
+                body = clip.read()
+            assert len(body) > 2 * BYTES_BEFORE_THE_STALL
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html" if is_page else "video/webm")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body if is_page else body[:BYTES_BEFORE_THE_STALL])
+        self.wfile.flush()
+        if not is_page:
+            time.sleep(600)
+
+    def log_message(self, *_):
+        """Keep the build log free of requests."""
+
+
+site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SlowSite)
+site.daemon_threads = True
+threading.Thread(target=site.serve_forever, daemon=True).start()
+SLOW_PAGE = f"http://127.0.0.1:{site.server_port}/Slow-video.html"
 
 HELPERS = """
 const done = arguments[arguments.length - 1];
@@ -91,6 +130,16 @@ run(async () => {
 """
 )
 
+CHOOSE_A_TAB_THAT_STILL_LOADS = (
+    HELPERS
+    + """
+const [page] = arguments;
+run(async () => {
+  main.gBrowser.addToMultiSelectedTabs(main.gBrowser.addTrustedTab(page));
+});
+"""
+)
+
 CLOSE_PIPS = HELPERS + """
 run(async () => {
   for (const pip of pips()) pip.close();
@@ -153,5 +202,12 @@ with firefox_chrome(firefox) as run:
     expect("a paused video in front", run(BRING_A_PAUSED_VIDEO_TO_THE_FRONT, MEDIA), None)
     ask("pop-out")
     popped = run(PIP_TITLES)
-    if "Front" not in popped or "Bystander" in popped:
-        raise SystemExit(f"only the tab in front starts and pops out, got {popped}")
+    if "Front" in popped or "Bystander" in popped:
+        raise SystemExit(f"with nothing selected only playing videos pop out, got {popped}")
+
+    expect("closing the pips once more", run(CLOSE_PIPS), None)
+    expect("choosing a slow tab", run(CHOOSE_A_TAB_THAT_STILL_LOADS, SLOW_PAGE), None)
+    ask("pop-out")
+    popped = run(PIP_TITLES)
+    if "Slow" not in popped:
+        raise SystemExit(f"a tab chosen while it loads pops out before its video has, got {popped}")
