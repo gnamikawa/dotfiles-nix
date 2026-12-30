@@ -64,6 +64,7 @@ let
     extraPrefsFiles = [
       "${./tie-sound-to-windows.js}"
       "${./pop-out-videos.js}"
+      "${./leave-pip-dragging-to-the-desktop.js}"
     ];
   };
 in

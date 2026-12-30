@@ -234,6 +234,12 @@
               inherit pkgs;
               firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
             };
+        firefox-pips-move-only-through-the-desktop =
+          import ./tests/firefox-pips-move-only-through-the-desktop.nix
+            {
+              inherit pkgs;
+              firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
+            };
         firefox-pops-out-every-playing-video = import ./tests/firefox-pops-out-every-playing-video.nix {
           inherit pkgs;
           firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
