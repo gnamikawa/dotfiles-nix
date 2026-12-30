@@ -148,6 +148,54 @@ describe("placing a new PiP", () => {
   });
 });
 
+describe("popping out every video at once", () => {
+  test("puts each new PiP on the media output, even the first, so none covers the primary", async () => {
+    const { adapter, sentBatches } = await loadAdapter({
+      monitors: [PRIMARY, MEDIA],
+      satelliteDescription: MEDIA.description,
+    });
+    adapter.sendNewPipsToTheSatellite(true);
+    adapter.handle(client({}) as never);
+    adapter.sendNewPipsToTheSatellite(false);
+    adapter.handle(client({}) as never);
+    expect(sentBatches()[0]).toContain(
+      `workspace = ${MEDIA.activeWorkspace.id}`,
+    );
+    expect(sentBatches()[1]).toContain(`x = ${CORNER_X}, y = 82`);
+  });
+
+  test("also moves PiPs that were already open, and keeps the focus", async () => {
+    const { adapter, hyprland, sentBatches } = await loadAdapter({
+      monitors: [PRIMARY, MEDIA],
+      satelliteDescription: MEDIA.description,
+    });
+    hyprland.liveClients = [
+      live({ address: "0xdocked", floating: true }),
+      live({ address: "0xthere", monitor: MEDIA.id }),
+    ];
+    hyprland.focusedClient = { address: "0xeditor" };
+    adapter.sendEveryPipToTheSatellite();
+    const [batch] = sentBatches();
+    expect(batch).toContain(
+      `address:0xdocked", workspace = ${MEDIA.activeWorkspace.id}`,
+    );
+    expect(batch).not.toContain("0xthere");
+    expect(batch).toContain('hl.dsp.focus({ window = "address:0xeditor" })');
+  });
+
+  test("changes nothing on a host without a media output", async () => {
+    const { adapter, hyprland, sentBatches } = await loadAdapter({
+      monitors: [PRIMARY],
+    });
+    hyprland.liveClients = [live({ floating: true })];
+    adapter.sendEveryPipToTheSatellite();
+    expect(sentBatches()).toEqual([]);
+    adapter.sendNewPipsToTheSatellite(true);
+    adapter.handle(client({}) as never);
+    expect(sentBatches()[0]).toContain(`x = ${CORNER_X}, y = 82`);
+  });
+});
+
 describe("the window orchestrator", () => {
   test("routes each new window through the PiP policy, and subscribes only once however often it is started", async () => {
     const { hyprland, sentBatches } = await loadAdapter({

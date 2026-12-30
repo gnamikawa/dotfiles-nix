@@ -9,6 +9,7 @@ import {
   type CursorPosition,
   type MonitorSnapshot,
   type PipSnapshot,
+  type Placement,
 } from "./firefox-pip-placement";
 
 const CLASS_MATCH = "firefox";
@@ -97,6 +98,24 @@ function snapshotCursor(): CursorPosition | null {
   return { x: pos.x, y: pos.y };
 }
 
+let newPipsGoToTheSatellite = false;
+
+export function sendNewPipsToTheSatellite(on: boolean): void {
+  newPipsGoToTheSatellite = on;
+}
+
+export function sendEveryPipToTheSatellite(): void {
+  const satellite = findSatelliteMonitor();
+  if (!satellite) return;
+  const monitor = snapshotMonitor(satellite);
+  const moves = readLivePips()
+    .filter((pip) => pip.floating || pip.monitorId !== monitor.id)
+    .flatMap((pip) => buildPlacementBatch(pip, { kind: "tiled", monitor }));
+  if (moves.length === 0) return;
+  const focused = hyprland.get_focused_client()?.address ?? null;
+  sendBatch([...moves, ...buildRestoreTail(focused, snapshotCursor())]);
+}
+
 function otherPipsOnPrimary(excludeAddress: string, primaryId: number): number {
   return hyprland.clients.filter(
     (c) =>
@@ -118,11 +137,14 @@ export function handle(client: AstalHyprland.Client): void {
   const primarySnap = snapshotMonitor(primary);
   const satellite = findSatelliteMonitor();
   const satelliteSnap = satellite ? snapshotMonitor(satellite) : null;
-  const placement = placementFor(
-    primarySnap,
-    otherPipsOnPrimary(client.address, primary.id),
-    satelliteSnap,
-  );
+  const placement: Placement =
+    newPipsGoToTheSatellite && satelliteSnap
+      ? { kind: "tiled", monitor: satelliteSnap }
+      : placementFor(
+          primarySnap,
+          otherPipsOnPrimary(client.address, primary.id),
+          satelliteSnap,
+        );
 
   sendBatch(buildPlacementBatch(snapshotClient(client), placement));
 }

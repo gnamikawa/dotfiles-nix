@@ -2,6 +2,8 @@ import Gio from "gi://Gio?version=2.0";
 import GLib from "gi://GLib?version=2.0";
 
 export type FirefoxWindow = { title: string; onlyPoppedOutVideos: boolean };
+const ANSWER_TIMEOUT_S = 60;
+
 export type Question = "windows" | "pop-out";
 
 export function askFirefox(
@@ -10,7 +12,7 @@ export function askFirefox(
 ): Promise<FirefoxWindow[]> {
   const socket = `${GLib.get_user_runtime_dir()}/firefox-pips-${pid}.sock`;
   return new Promise((resolve) => {
-    const client = new Gio.SocketClient();
+    const client = new Gio.SocketClient({ timeout: ANSWER_TIMEOUT_S });
     client.connect_async(
       Gio.UnixSocketAddress.new(socket),
       null,

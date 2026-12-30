@@ -6,7 +6,11 @@ import {
   buildRestoreTail,
   sendBatch,
 } from "../../common/hypr-dispatch";
-import { isPipClient } from "../window-orchestrator/policies/firefox-pip";
+import {
+  isPipClient,
+  sendEveryPipToTheSatellite,
+  sendNewPipsToTheSatellite,
+} from "../window-orchestrator/policies/firefox-pip";
 import { askFirefox } from "./ask-firefox";
 import { PARKING_WORKSPACE, parkingMoves } from "./parking";
 
@@ -70,10 +74,18 @@ const parking = createEventCoordinator({
   cancel: (id) => GLib.source_remove(id),
 });
 
-export function popOutEveryVideo(): void {
-  for (const pid of new Set(firefoxClients().map((c) => c.pid))) {
-    askFirefox(pid, "pop-out").then(() => parking.requestDebounced());
-  }
+let poppingOut = false;
+
+export async function popOutEveryVideo(): Promise<void> {
+  if (poppingOut) return;
+  poppingOut = true;
+  sendNewPipsToTheSatellite(true);
+  const pids = new Set(firefoxClients().map((c) => c.pid));
+  await Promise.all([...pids].map((pid) => askFirefox(pid, "pop-out")));
+  sendEveryPipToTheSatellite();
+  sendNewPipsToTheSatellite(false);
+  poppingOut = false;
+  parking.requestDebounced();
 }
 
 let started = false;

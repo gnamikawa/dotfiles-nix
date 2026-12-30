@@ -4,6 +4,46 @@ try {
   const POLL_MS = 50;
   const PAUSE_BETWEEN_PIPS_MS = 250;
   const OWNER_ONLY = 0o600;
+  const START = "pop-out-videos:start";
+  const STARTED = "pop-out-videos:started";
+  const START_TIMEOUT_MS = 4000;
+  const LOAD_AND_START_TIMEOUT_MS = 12000;
+  const START_RETRY_MS = 400;
+
+  const startVideosInThisProcess = (startMessage, startedMessage) => {
+    const areaOf = (video) => video.clientWidth * video.clientHeight;
+    const mainVideoIn = (document) => {
+      const videos = [...document.querySelectorAll("video")];
+      return (
+        videos.find((video) => !video.paused) ??
+        videos.sort((a, b) => areaOf(b) - areaOf(a))[0]
+      );
+    };
+    const isPlayingWithSound = (video) =>
+      !video.paused && video.readyState > 2 && video.mozHasAudio;
+
+    Services.cpmm.addMessageListener(startMessage, ({ data: browserId }) => {
+      const top = BrowsingContext.getCurrentTopByBrowserId(browserId);
+      for (const context of top?.getAllBrowsingContextsInSubtree() ?? []) {
+        const document = context.docShell?.domWindow?.document;
+        const video = document && mainVideoIn(document);
+        if (!video) continue;
+        if (isPlayingWithSound(video)) {
+          Services.cpmm.sendAsyncMessage(startedMessage, browserId);
+        } else if (video.paused) {
+          document.notifyUserGestureActivation();
+          video.play().catch(() => {});
+        }
+      }
+    });
+  };
+  Services.ppmm.loadProcessScript(
+    "data:application/javascript;charset=utf-8," +
+      encodeURIComponent(
+        `(${startVideosInThisProcess})(${JSON.stringify(START)}, ${JSON.stringify(STARTED)});`,
+      ),
+    true,
+  );
 
   const browserWindows = () => [
     ...Services.wm.getEnumerator("navigator:browser"),
@@ -25,6 +65,40 @@ try {
         PictureInPicture.getEligiblePipVideoCount(tab.linkedBrowser)
           .totalPipCount > 0);
 
+    const chosenTabs = () => {
+      const inFront = Services.wm.getMostRecentWindow("navigator:browser");
+      return browserWindows().flatMap(({ gBrowser }) => {
+        const selected = [...gBrowser.tabs].filter((tab) => tab.multiselected);
+        if (selected.length > 0) return selected;
+        return gBrowser === inFront?.gBrowser ? [gBrowser.selectedTab] : [];
+      });
+    };
+
+    const startedBrowserIds = new Set();
+    Services.ppmm.addMessageListener(STARTED, ({ data: browserId }) =>
+      startedBrowserIds.add(browserId),
+    );
+
+    const startVideo = async (tab) => {
+      const isUnloaded = !tab.linkedPanel || tab.hasAttribute("pending");
+      if (isUnloaded) tab.documentGlobal.gBrowser.reloadTab(tab);
+      const browser = tab.linkedBrowser;
+      const { browserId } = browser;
+      const wasActive = browser.docShellIsActive;
+      startedBrowserIds.delete(browserId);
+      browser.docShellIsActive = true;
+      const givesUpAt =
+        Date.now() +
+        (isUnloaded ? LOAD_AND_START_TIMEOUT_MS : START_TIMEOUT_MS);
+      while (!startedBrowserIds.has(browserId) && Date.now() < givesUpAt) {
+        Services.ppmm.broadcastAsyncMessage(START, browserId);
+        await wait(START_RETRY_MS);
+      }
+      const started = startedBrowserIds.delete(browserId);
+      if (!started) browser.docShellIsActive = wasActive;
+      return started;
+    };
+
     const popOut = async (tab) => {
       const browser = tab.linkedBrowser;
       for (const context of browser.browsingContext.getAllBrowsingContextsInSubtree()) {
@@ -42,13 +116,29 @@ try {
     const popOutEveryVideo = async () => {
       const tabs = browserWindows()
         .flatMap((window) => [...window.gBrowser.tabs])
-        .filter((tab) => !isPoppedOut(tab) && mayHaveVideo(tab));
+        .filter((tab) => !isPoppedOut(tab));
+      const chosen = chosenTabs().filter((tab) => !isPoppedOut(tab));
+      const starting = new Map(
+        chosen.map((tab) => [
+          tab,
+          startVideo(tab).catch((error) => {
+            Components.utils.reportError(error);
+            return false;
+          }),
+        ]),
+      );
+      const popOutUnlessItFails = (tab) =>
+        popOut(tab).catch(Components.utils.reportError);
+
       for (const tab of tabs) {
-        try {
-          await popOut(tab);
-        } catch (error) {
-          Components.utils.reportError(error);
-        }
+        if (!starting.has(tab) && mayHaveVideo(tab))
+          await popOutUnlessItFails(tab);
+      }
+      for (const [tab, started] of starting) {
+        if (await started) await popOutUnlessItFails(tab);
+      }
+      for (const { gBrowser } of browserWindows()) {
+        gBrowser.clearMultiSelectedTabs();
       }
     };
 

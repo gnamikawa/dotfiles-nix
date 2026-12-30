@@ -122,7 +122,7 @@ export default function WindowMenu({ open }: { open: Accessor<boolean> }) {
       <scrolledwindow
         class="window-menu"
         visible={windows((shown) => shown.length > 0)}
-        valign={Gtk.Align.START}
+        valign={Gtk.Align.END}
         hscrollbarPolicy={Gtk.PolicyType.NEVER}
         overlayScrolling={false}
         propagateNaturalHeight
