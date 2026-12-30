@@ -57,8 +57,17 @@ let
     };
 
     "pairing card" = {
-      "Blueman's own pairing agent is off, because the AGS shell answers pairing requests, and Blueman would ask through a mako notification that shows no buttons" =
+      "Blueman's own pairing agent is off, because the AGS shell answers pairing requests, and Blueman would ask through a notification that shows no buttons" =
         lib.hasInfix "'!AuthAgent'" (toString config.dconf.settings."org/blueman/general".plugin-list);
+    };
+
+    "notification stack" = {
+      "No other notification program is installed, because only one can own notifications and the AGS shell would lose the race for them" =
+        !config.services.mako.enable && !config.services.dunst.enable;
+      "Astal's notification service keeps no timers, because it reuses the timer of a message for the one that replaces it and closes the new one early, so the shell times messages itself" =
+        config.dconf.settings."io/astal/notifd".ignore-timeout;
+      "Apps are told that notifications are plain text without buttons, so none waits for an answer you have no way to give (the key is misspelled in Astal itself)" =
+        lib.hasInfix "['body']" (toString config.dconf.settings."io/astal/notifd".server-capabilites);
     };
 
     discord = {

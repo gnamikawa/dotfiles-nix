@@ -204,6 +204,14 @@ visitor's card: it slides in from the right edge of the focused monitor with the
 device's name and code, and you accept it or hand it back. The shell itself is
 the program the Bluetooth daemon asks, so no notification is involved.
 
+### Notification stack
+
+Where the desktop shell shows what apps have to say: plain lines of text in the
+bottom-right corner of the focused monitor, modelled on Neovim's messages (the
+"mini" view of noice.nvim). The first message sits at the bottom and each newer
+one lands on top. A message leaves by itself after a few seconds, a critical one
+stays until dismissed, and none is kept afterwards.
+
 ### Etc space
 
 The hidden holding area for windows that deserve no screen real estate — the

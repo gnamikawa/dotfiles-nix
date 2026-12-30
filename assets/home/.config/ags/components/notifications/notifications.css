@@ -1,0 +1,26 @@
+window.notifications-window {
+  background: transparent;
+}
+
+.notifications {
+  padding: 4px 8px;
+  color: var(--ds-text-primary-gray);
+  font-family: monospace;
+  background-color: color-mix(
+    in srgb,
+    var(--ds-background-default) 70%,
+    transparent
+  );
+}
+
+.notifications-message.low {
+  color: var(--ds-text-secondary-gray);
+}
+
+.notifications-message.critical {
+  color: var(--ds-text-secondary-red);
+}
+
+.notifications-message.normal .notifications-body {
+  color: var(--ds-text-secondary-gray);
+}

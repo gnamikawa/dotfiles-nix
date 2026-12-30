@@ -72,6 +72,7 @@ describe("ags requests", () => {
       "pairing-accept",
       "pairing-accept-always",
       "pairing-decline",
+      "notifications-dismiss",
       "workspace-layout-changed",
       "volume-up",
       "volume-down",

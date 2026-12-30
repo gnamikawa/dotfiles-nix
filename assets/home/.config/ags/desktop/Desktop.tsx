@@ -13,6 +13,7 @@ import SystemMenu from "../components/system-menu/SystemMenu";
 import MonitorId from "../components/monitor-id/MonitorId";
 import Osd from "../components/osd/Osd";
 import PairingCard from "../components/pairing-card/PairingCard";
+import Notifications from "../components/notifications/Notifications";
 import { findPrimaryMonitor } from "../common/monitors";
 import {
   MENU_TOP_PX,
@@ -38,6 +39,7 @@ import { systemMenuOpen } from "../common/system-menu";
 import { workspaceVizOpen } from "../common/workspace-viz";
 import { OSD_HEIGHT_PX, OSD_WIDTH_PX, osdOpen } from "../common/osd";
 import { pairingCardOpen, pairingRequest } from "../common/pairing";
+import { notificationStackOpen } from "../common/notifications";
 
 const hyprland = AstalHyprland.get_default();
 const focusedWorkspace = createBinding(hyprland, "focusedWorkspace");
@@ -354,6 +356,40 @@ function PairingCardSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   );
 }
 
+function NotificationsSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
+  let window: Astal.Window;
+  const connector = gdkmonitor.connector;
+  const { BOTTOM, RIGHT } = Astal.WindowAnchor;
+
+  onCleanup(() => window.destroy());
+
+  const marginClearingTheOsd = createComputed(() =>
+    osdOpen() && findPrimaryMonitor()?.connector === connector
+      ? 2 * HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + OSD_HEIGHT_PX
+      : 0,
+  );
+
+  return connector ? (
+    <window
+      $={(self) => (window = self)}
+      visible={openOnFocusedMonitorOnly(notificationStackOpen, connector)}
+      class="notifications-window"
+      namespace="ags-notifications"
+      name={`notifications-${connector}`}
+      gdkmonitor={gdkmonitor}
+      layer={Astal.Layer.OVERLAY}
+      exclusivity={Astal.Exclusivity.IGNORE}
+      anchor={BOTTOM | RIGHT}
+      marginBottom={marginClearingTheOsd}
+      application={app}
+    >
+      <Notifications />
+    </window>
+  ) : (
+    <></>
+  );
+}
+
 export default function mountDesktop(): void {
   const monitors = createBinding(app, "monitors");
   const primaryOnlyAsOneItemList = monitors((all) => {
@@ -414,6 +450,13 @@ export default function mountDesktop(): void {
     {(monitor: Gdk.Monitor) => (
       <This this={app}>
         <PairingCardSurface gdkmonitor={monitor} />
+      </This>
+    )}
+  </For>;
+  <For each={monitors}>
+    {(monitor: Gdk.Monitor) => (
+      <This this={app}>
+        <NotificationsSurface gdkmonitor={monitor} />
       </This>
     )}
   </For>;

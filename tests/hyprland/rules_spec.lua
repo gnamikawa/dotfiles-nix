@@ -146,6 +146,10 @@ describe("AGS layer surfaces", function()
 		end
 	)
 
+	it("never animate notifications, because fast motion at the edge of sight pulls your eyes off your work", function()
+		assert.is_true(layerRuleFor(recorded, "ags-notifications").no_anim)
+	end)
+
 	it("slide the runner, because it is a drawer pulled from behind the bar", function()
 		assert.are.equal("slide", layerRuleFor(recorded, "ags-runner").animation)
 	end)

@@ -11,6 +11,7 @@ import {
   stepWindowVolume,
   toggleWindowMute,
 } from "./window-context";
+import { dismissEveryNotification } from "./notifications";
 import { acceptPairing, acceptPairingAlways, declinePairing } from "./pairing";
 import { setRunnerOpen } from "./runner";
 import { setSystemMenuOpen, systemMenuOpen } from "./system-menu";
@@ -203,6 +204,10 @@ export function createRequestHandler(clock: () => number) {
       case "pairing-decline":
         declinePairing();
         res("decline");
+        return;
+      case "notifications-dismiss":
+        dismissEveryNotification();
+        res("dismiss");
         return;
       case "workspace-layout-changed":
         bumpLayoutTick();

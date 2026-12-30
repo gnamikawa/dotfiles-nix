@@ -25,6 +25,11 @@ in
 
   dconf.settings."org/blueman/general".plugin-list = [ "!AuthAgent" ];
 
+  dconf.settings."io/astal/notifd" = {
+    ignore-timeout = true;
+    server-capabilites = [ "body" ];
+  };
+
   systemd.user.services.ags = {
     Unit = {
       Description = "AGS desktop shell";

@@ -142,6 +142,14 @@ describe("the pairing card", function()
 	end)
 end)
 
+describe("the notification stack", function()
+	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+
+	it("is cleared by a key, because a critical message stays until dismissed and must not need the mouse", function()
+		assert.matches("notifications%-dismiss", hl.commandOf(hl.bindFor(recorded, "SUPER + N")))
+	end)
+end)
+
 describe("audio keys", function()
 	local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 

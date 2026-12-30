@@ -380,8 +380,9 @@ Explicit reforming targets already named in three-circles §3.12:
   for at-a-glance usefulness and attention cost.
 - The **auth screen** rail audited against the drawer's shape — under the
   single-source rule, actions must be presented one way, not two.
-- **mako** replaced by an AGS notification surface with three sub-channels
-  (regular / human presence / emergency).
+- The AGS **notification stack**, which replaced mako and shows every message as
+  a regular notification, given the other two sub-channels (human presence /
+  emergency).
 - **dmenu** replaced by an AGS launcher with scope extended to games and to
   projects under `~/repositories` (ADR-0008).
 
