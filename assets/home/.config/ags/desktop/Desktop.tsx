@@ -3,6 +3,7 @@ import type { Accessor } from "ags";
 import app from "ags/gtk4/app";
 import Astal from "gi://Astal?version=4.0";
 import Gdk from "gi://Gdk?version=4.0";
+import Gtk from "gi://Gtk?version=4.0";
 import AstalHyprland from "gi://AstalHyprland";
 import Bar from "../components/bar/Bar";
 import WindowMenu from "../components/window-menu/WindowMenu";
@@ -37,6 +38,15 @@ const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
 const GAP_BESIDE_THE_PLATE = 12;
 const RIGHT_OF_THE_PLATE =
   HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + PLATE_WIDTH_PX + GAP_BESIDE_THE_PLATE;
+
+function naturalSizeOf(widget: Gtk.Widget | null) {
+  const along = (orientation: Gtk.Orientation) =>
+    widget?.measure(orientation, -1)[1] ?? 0;
+  return {
+    w: along(Gtk.Orientation.HORIZONTAL),
+    h: along(Gtk.Orientation.VERTICAL),
+  };
+}
 
 function openOnFocusedMonitorOnly(open: Accessor<boolean>, connector: string) {
   return createComputed(
@@ -105,13 +115,15 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 }
 
 function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
-  let window: Astal.Window;
+  let window: Astal.Window | undefined;
   const connector = gdkmonitor.connector;
   const { TOP, LEFT, RIGHT } = Astal.WindowAnchor;
 
-  onCleanup(() => window.destroy());
+  onCleanup(() => window?.destroy());
 
-  const placement = createComputed(() => computePlacement(liveGeom()));
+  const placement = createComputed(() =>
+    computePlacement(liveGeom(), naturalSizeOf(window?.get_child() ?? null)),
+  );
   const openWhereItsAudioIs = createComputed(() => {
     const isOpen = windowContextOpen();
     const forThisWindow = audioScope() === "window";

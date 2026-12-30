@@ -14,77 +14,77 @@ async function loadWindowContext() {
 
 const MONITOR = { monX: 0, monY: 0, monW: 1920, monH: 1080, connector: "DP-1" };
 
-describe("placing the router card", () => {
-  test("goes right of the focused window when it fits", async () => {
+describe("placing the audio card", () => {
+  const CARD = { w: 300, h: 160 };
+
+  async function place(window: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    monX?: number;
+  }) {
     const { module } = await loadWindowContext();
-    expect(
-      module.computePlacement({
-        ...MONITOR,
-        pid: 1,
-        x: 100,
-        y: 50,
-        w: 800,
-        h: 600,
-      }),
-    ).toEqual({
+    return module.computePlacement({ ...MONITOR, pid: 1, ...window }, CARD);
+  }
+
+  test("goes inside the window's top left corner when it fits, so it is clear which window it belongs to", async () => {
+    expect(await place({ x: 100, y: 50, w: 800, h: 600 })).toEqual({
       connector: "DP-1",
       screenEdge: "left",
-      marginFromEdge: 908,
+      marginFromEdge: 108,
+      marginTop: 58,
+    });
+  });
+
+  test("counts only the part of the window that is on screen, so a window dragged past an edge never takes the card with it", async () => {
+    expect(await place({ x: -200, y: -50, w: 800, h: 600 })).toMatchObject({
+      marginFromEdge: 8,
+      marginTop: 8,
+    });
+    expect(await place({ x: 1800, y: 50, w: 800, h: 600 })).toMatchObject({
+      screenEdge: "right",
+      marginFromEdge: 1920 - 1800 + 8,
+    });
+  });
+
+  test("goes right of a window too small to hold it", async () => {
+    expect(await place({ x: 100, y: 50, w: 250, h: 140 })).toMatchObject({
+      screenEdge: "left",
+      marginFromEdge: 358,
       marginTop: 50,
     });
   });
 
   test("goes left when the right side is too narrow, measured from the right screen edge, so the gap to a docked pip is the same however wide the card is", async () => {
-    const { module } = await loadWindowContext();
-    expect(
-      module.computePlacement({
-        ...MONITOR,
-        pid: 1,
-        x: 1453,
-        y: 82,
-        w: 426,
-        h: 240,
-      }),
-    ).toEqual({
-      connector: "DP-1",
+    expect(await place({ x: 1640, y: 82, w: 250, h: 140 })).toMatchObject({
       screenEdge: "right",
-      marginFromEdge: 1920 - 1453 + 8,
+      marginFromEdge: 1920 - 1640 + 8,
       marginTop: 82,
     });
   });
 
-  test("overlays the window's corner when neither side fits, so a wrong size guess never clips the card", async () => {
-    const { module } = await loadWindowContext();
-    expect(
-      module.computePlacement({
-        ...MONITOR,
-        pid: 1,
-        x: 10,
-        y: 0,
-        w: 1900,
-        h: 600,
-      }).marginFromEdge,
-    ).toBe(18);
+  test("goes below or above a window that is wide but too short to hold it", async () => {
+    expect(await place({ x: 10, y: 100, w: 1900, h: 100 })).toMatchObject({
+      marginFromEdge: 10,
+      marginTop: 208,
+    });
+    expect(await place({ x: 10, y: 970, w: 1900, h: 100 })).toMatchObject({
+      marginFromEdge: 10,
+      marginTop: 970 - 8 - 160,
+    });
+  });
+
+  test("stays on screen beside a small window at the bottom edge", async () => {
+    expect(await place({ x: 100, y: 1000, w: 250, h: 80 })).toMatchObject({
+      marginTop: 1080 - 160,
+    });
   });
 
   test("uses margins relative to the window's own monitor, because layer-shell margins are per output", async () => {
-    const { module } = await loadWindowContext();
     expect(
-      module.computePlacement({
-        ...MONITOR,
-        monX: -2560,
-        pid: 1,
-        x: -2460,
-        y: 1000,
-        w: 800,
-        h: 600,
-      }),
-    ).toEqual({
-      connector: "DP-1",
-      screenEdge: "left",
-      marginFromEdge: 908,
-      marginTop: 1080 - 240,
-    });
+      await place({ monX: -2560, x: -2460, y: 50, w: 800, h: 600 }),
+    ).toMatchObject({ marginFromEdge: 108 });
   });
 });
 
@@ -511,24 +511,31 @@ describe("the focused window's live geometry", () => {
     expect(module.parseActiveWindow("not json", monitors)).toBeUndefined();
   });
 
-  test("is polled every 32ms only while the peek is open, because Hyprland sends no event while a window is dragged", async () => {
-    const { module, glib, gio } = await loadWindowContext();
-    const hyprctlCalls = () =>
-      gio.spawnedSubprocesses.filter((spawn) => spawn.argv[0] === "hyprctl")
-        .length;
+  test("is asked for every frame while the card is open, because Hyprland sends no event while a window is dragged and the card must not trail behind", async () => {
+    const { module, glib, gio, hyprland } = await loadWindowContext();
+    const timesAsked = () =>
+      hyprland.asked.filter((q) => q === "j/activewindow").length;
+    hyprland.monitors = [
+      { id: 1, x: 0, y: 0, width: 1920, height: 1080, name: "DP-1" },
+    ];
+    hyprland.activeWindow = { at: [10, 20], size: [300, 200], monitor: 1 };
     module.liveGeom.subscribe(() => {});
-    expect(hyprctlCalls()).toBe(0);
+    expect(timesAsked()).toBe(0);
 
     module.setWindowContextOpen(true);
-    expect(hyprctlCalls()).toBe(1);
+    expect(timesAsked()).toBe(1);
     await Promise.resolve();
-    glib.advanceFakeClock(32);
-    expect(hyprctlCalls()).toBe(2);
+    expect(module.liveGeom()).toMatchObject({ x: 10, y: 20 });
+    glib.advanceFakeClock(7);
+    expect(timesAsked()).toBe(2);
+    expect(
+      gio.spawnedSubprocesses.filter((s) => s.argv[0] === "hyprctl"),
+    ).toEqual([]);
 
     module.setWindowContextOpen(false);
     await Promise.resolve();
-    glib.advanceFakeClock(320);
-    expect(hyprctlCalls()).toBe(2);
+    glib.advanceFakeClock(70);
+    expect(timesAsked()).toBe(2);
     expect(module.liveGeom()).toBeNull();
   });
 });

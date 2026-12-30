@@ -11,6 +11,16 @@ export const fakeHyprland = {
   message() {
     return JSON.stringify(this.liveClients);
   },
+  asked: [] as string[],
+  message_async(
+    question: string,
+    callback: (source: unknown, result: string) => void,
+  ) {
+    this.asked.push(question);
+    queueMicrotask(() => callback(this, JSON.stringify(this.activeWindow)));
+  },
+  message_finish: (result: string) => result,
+  activeWindow: {} as unknown,
   get cursorPosition() {
     return this.cursor_position;
   },
@@ -38,6 +48,8 @@ export function resetFakeHyprland() {
   fakeHyprland.monitors = [];
   fakeHyprland.clients = [];
   fakeHyprland.liveClients = [];
+  fakeHyprland.asked = [];
+  fakeHyprland.activeWindow = {};
   fakeHyprland.focusedMonitor = null;
   fakeHyprland.cursor_position = null;
   fakeHyprland.focusedClient = null;

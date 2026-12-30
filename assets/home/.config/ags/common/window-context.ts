@@ -27,7 +27,7 @@ import {
 } from "./window-label";
 
 const TITLE_SETTLE_MS = 150;
-const GEOMETRY_POLL_MS = 32;
+const ONE_FRAME_AT_144HZ_MS = 7;
 
 function scheduleOnce(delayMs: number, callback: () => void): number {
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
@@ -214,20 +214,13 @@ export const liveGeom = createExternal<Geom | null>(null, (mut) => {
   function fetchActiveWindowOnce() {
     if (disposed || inFlight) return;
     inFlight = true;
-    const proc = Gio.Subprocess.new(
-      ["hyprctl", "-j", "activewindow"],
-      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
-    );
-    proc.communicate_utf8_async(null, null, (subproc, res) => {
+    hyprland.message_async("j/activewindow", (_h, result) => {
       inFlight = false;
-      if (disposed) return;
-      let text = "";
-      try {
-        text = subproc!.communicate_utf8_finish(res)[1] ?? "";
-      } catch {
-        return;
-      }
-      const geometry = parseActiveWindow(text, hyprland.get_monitors());
+      if (disposed || !windowContextOpen.peek()) return;
+      const geometry = parseActiveWindow(
+        hyprland.message_finish(result),
+        hyprland.get_monitors(),
+      );
       if (geometry !== undefined) mut(geometry);
     });
   }
@@ -236,11 +229,15 @@ export const liveGeom = createExternal<Geom | null>(null, (mut) => {
     const shouldRun = !disposed && windowContextOpen.peek();
     if (shouldRun && source == null) {
       fetchActiveWindowOnce();
-      source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, GEOMETRY_POLL_MS, () => {
-        if (disposed) return GLib.SOURCE_REMOVE;
-        fetchActiveWindowOnce();
-        return GLib.SOURCE_CONTINUE;
-      });
+      source = GLib.timeout_add(
+        GLib.PRIORITY_DEFAULT,
+        ONE_FRAME_AT_144HZ_MS,
+        () => {
+          if (disposed) return GLib.SOURCE_REMOVE;
+          fetchActiveWindowOnce();
+          return GLib.SOURCE_CONTINUE;
+        },
+      );
     } else if (!shouldRun && source != null) {
       GLib.source_remove(source);
       source = null;
@@ -261,9 +258,9 @@ export const liveGeom = createExternal<Geom | null>(null, (mut) => {
   };
 });
 
-const ROOM_FOR_THE_CARD = 400;
-const MENU_HEIGHT_HINT = 240;
 const GAP = 8;
+
+export type CardSize = { w: number; h: number };
 
 export type WindowContextPlacement = {
   connector: string | null;
@@ -272,7 +269,10 @@ export type WindowContextPlacement = {
   marginTop: number;
 };
 
-export function computePlacement(g: Geom | null): WindowContextPlacement {
+export function computePlacement(
+  g: Geom | null,
+  card: CardSize,
+): WindowContextPlacement {
   if (!g) {
     return {
       connector: null,
@@ -281,24 +281,42 @@ export function computePlacement(g: Geom | null): WindowContextPlacement {
       marginTop: 0,
     };
   }
-  const localX = g.x - g.monX;
-  const localY = g.y - g.monY;
-  const rightEdge = localX + g.w;
-  const marginTop = Math.max(0, Math.min(localY, g.monH - MENU_HEIGHT_HINT));
-  const from = (screenEdge: "left" | "right", marginFromEdge: number) => ({
+  const left = g.x - g.monX;
+  const top = g.y - g.monY;
+  const right = left + g.w;
+  const bottom = top + g.h;
+  const visibleLeft = Math.max(0, left);
+  const visibleTop = Math.max(0, top);
+  const visibleWidth = Math.min(g.monW, right) - visibleLeft;
+  const visibleHeight = Math.min(g.monH, bottom) - visibleTop;
+  const roomyWidth = card.w + 2 * GAP;
+  const roomyHeight = card.h + 2 * GAP;
+
+  const onScreenX = (x: number) => Math.max(0, Math.min(x, g.monW - card.w));
+  const onScreenY = (y: number) => Math.max(0, Math.min(y, g.monH - card.h));
+  const from = (
+    screenEdge: "left" | "right",
+    marginFromEdge: number,
+    y: number,
+  ) => ({
     connector: g.connector,
     screenEdge,
     marginFromEdge,
-    marginTop,
+    marginTop: onScreenY(y),
   });
 
-  if (g.monW - rightEdge >= ROOM_FOR_THE_CARD + GAP) {
-    return from("left", rightEdge + GAP);
+  if (visibleWidth >= roomyWidth && visibleHeight >= roomyHeight) {
+    return from("left", visibleLeft + GAP, visibleTop + GAP);
   }
-  if (localX >= ROOM_FOR_THE_CARD + GAP) {
-    return from("right", g.monW - localX + GAP);
+  if (g.monW - right >= roomyWidth) return from("left", right + GAP, top);
+  if (left >= roomyWidth) return from("right", g.monW - left + GAP, top);
+  if (g.monH - bottom >= roomyHeight) {
+    return from("left", onScreenX(left), bottom + GAP);
   }
-  return from("left", localX + GAP);
+  if (top >= roomyHeight) {
+    return from("left", onScreenX(left), top - GAP - card.h);
+  }
+  return from("left", onScreenX(left + GAP), top + GAP);
 }
 
 export type StreamInfo = { pid: number; mediaName: string; playing: boolean };
