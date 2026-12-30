@@ -4,7 +4,7 @@ import GLib from "gi://GLib?version=2.0";
 export type FirefoxWindow = { title: string; onlyPoppedOutVideos: boolean };
 const ANSWER_TIMEOUT_S = 60;
 
-export type Question = "windows" | "pop-out";
+export type Question = "windows" | "pop-out" | "close";
 
 export function askFirefox(
   pid: number,

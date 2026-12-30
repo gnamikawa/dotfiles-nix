@@ -28,7 +28,10 @@ import {
   radioToggle,
   bluetoothToggle,
 } from "./hardware";
-import { popOutEveryVideo } from "../services/firefox-pips";
+import {
+  pauseAndCloseEveryPip,
+  popOutEveryVideo,
+} from "../services/firefox-pips";
 import { cyclePrimaryPip } from "../services/window-orchestrator";
 import {
   disableFloatingDimmer,
@@ -71,6 +74,7 @@ const HARDWARE_VERBS: Record<string, [() => unknown, string]> = {
   "radio-toggle": [radioToggle, "radio-toggled"],
   "bluetooth-toggle": [bluetoothToggle, "bluetooth-toggled"],
   "pips-pop-out": [popOutEveryVideo, "popping-out"],
+  "pips-close": [pauseAndCloseEveryPip, "closing-pips"],
 };
 
 export function createRequestHandler(clock: () => number) {

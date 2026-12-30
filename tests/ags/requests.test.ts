@@ -82,6 +82,7 @@ describe("ags requests", () => {
       "radio-toggle",
       "bluetooth-toggle",
       "pips-pop-out",
+      "pips-close",
       "not-a-verb",
     ]) {
       expect(send(verb)).toHaveLength(1);

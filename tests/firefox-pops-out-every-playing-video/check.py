@@ -78,6 +78,21 @@ def expect(what, actual, expected):
 
 COUNT_PIPS = HELPERS + "run(async () => pips().length);"
 
+TABS_WITH_SOUND = """
+const noisyTabs = () =>
+  [...Services.wm.getEnumerator("navigator:browser")]
+    .flatMap(window => [...window.gBrowser.tabs])
+    .filter(tab => tab.soundPlaying);
+"""
+
+COUNT_SOUNDS = HELPERS + TABS_WITH_SOUND + "run(async () => noisyTabs().length);"
+
+WAIT_FOR_SILENCE = (
+    HELPERS
+    + TABS_WITH_SOUND
+    + 'run(() => until("every video to pause", () => noisyTabs().length === 0));'
+)
+
 with firefox_chrome(firefox) as run:
     expect("opening the videos", run(OPEN_VIDEOS, MEDIA), None)
     expect("before", ask("windows"), {"Paused video": False, "Second video": False})
@@ -96,3 +111,11 @@ with firefox_chrome(firefox) as run:
     expect("closing the pips", run(CLOSE_PIPS), None)
     time.sleep(0.5)
     expect("after", ask("windows"), {"Paused video": False, "Second video": False})
+
+    expect("videos still playing", run(COUNT_SOUNDS), 2)
+    ask("pop-out")
+    expect("pips to close", run(COUNT_PIPS), 2)
+    closed = ask("close")
+    expect("pips after closing all", run(COUNT_PIPS), 0)
+    expect("windows given back", closed, {"Paused video": False, "Second video": False})
+    expect("every video paused", run(WAIT_FOR_SILENCE), None)

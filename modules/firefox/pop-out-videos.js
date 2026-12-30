@@ -1,6 +1,7 @@
 try {
   const { classes, interfaces } = Components;
   const OPEN_TIMEOUT_MS = 1500;
+  const CLOSE_TIMEOUT_MS = 1500;
   const POLL_MS = 50;
   const PAUSE_BETWEEN_PIPS_MS = 250;
   const OWNER_ONLY = 0o600;
@@ -52,6 +53,16 @@ try {
       }
     };
 
+    const pips = () => [
+      ...Services.wm.getEnumerator("Toolkit:PictureInPicture"),
+    ];
+
+    const pauseAndCloseEveryPip = async () => {
+      for (const pip of pips()) pip.document.getElementById("close").click();
+      const givesUpAt = Date.now() + CLOSE_TIMEOUT_MS;
+      while (pips().length > 0 && Date.now() < givesUpAt) await wait(POLL_MS);
+    };
+
     const describeWindows = () =>
       browserWindows().map((window) => ({
         title: window.document.title,
@@ -60,6 +71,7 @@ try {
 
     const answer = async (question) => {
       if (question === "pop-out") await popOutEveryVideo();
+      if (question === "close") await pauseAndCloseEveryPip();
       return describeWindows();
     };
 

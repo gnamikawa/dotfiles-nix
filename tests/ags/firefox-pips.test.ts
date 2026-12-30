@@ -114,6 +114,17 @@ describe("a Firefox window left with nothing but popped-out videos", () => {
   });
 });
 
+describe("closing every pip", () => {
+  test("asks each running Firefox once, because only Firefox can pause the videos first", async () => {
+    const windows = ["a", "b"].map((address) =>
+      browser(address, address, { id: 1, name: "1" }),
+    );
+    const { service } = await start([...windows, pip], []);
+    await service.pauseAndCloseEveryPip();
+    expect(askFirefox.mock.calls).toEqual([[7, "close"]]);
+  });
+});
+
 describe("Firefox is left alone", () => {
   test("while no video is popped out", async () => {
     const tab = browser("a", "Inbox", { id: 1, name: "1" });

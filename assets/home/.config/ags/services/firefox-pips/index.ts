@@ -88,6 +88,12 @@ export async function popOutEveryVideo(): Promise<void> {
   parking.requestDebounced();
 }
 
+export async function pauseAndCloseEveryPip(): Promise<void> {
+  const pids = new Set(firefoxClients().map((c) => c.pid));
+  await Promise.all([...pids].map((pid) => askFirefox(pid, "close")));
+  parking.requestDebounced();
+}
+
 let started = false;
 
 export function startFirefoxPips(): void {

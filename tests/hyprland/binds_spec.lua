@@ -199,6 +199,11 @@ describe("popping out videos", function()
 		local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
 		assert.matches("pips%-pop%-out", hl.commandOf(hl.bindFor(recorded, "SUPER + P")))
 	end)
+
+	it("is undone by the same key with Shift", function()
+		local recorded = hl.loadFromHomeIn("HYPR_HOME_GENERIC")
+		assert.matches("pips%-close", hl.commandOf(hl.bindFor(recorded, "SUPER + SHIFT + P")))
+	end)
 end)
 
 describe("shared binds", function()
