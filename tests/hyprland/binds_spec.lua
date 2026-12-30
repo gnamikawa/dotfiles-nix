@@ -6,7 +6,7 @@ local function systemMenuChordKeys()
 	local text = source:read("a")
 	source:close()
 	local keys = {}
-	for key in text:gmatch('chord: "Alt%+Shift%+(%w+)"') do
+	for key in text:gmatch('keyWithAltShift: "(%w+)"') do
 		table.insert(keys, key)
 	end
 	return keys

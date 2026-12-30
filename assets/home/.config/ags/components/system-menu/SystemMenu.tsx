@@ -1,48 +1,37 @@
 import { Gtk } from "ags/gtk4";
-import { VERBS } from "../../common/system-menu";
+import { VERB_COLUMNS } from "../../common/system-menu";
+import AudioDevices from "../audio-devices/AudioDevices";
 
 export default function SystemMenu() {
   return (
-    <box
-      class="system-menu-wrap"
-      hexpand
-      vexpand
-      halign={Gtk.Align.FILL}
-      valign={Gtk.Align.FILL}
-    >
+    <box class="system-menu-wrap">
       <box
         class="system-menu"
         orientation={Gtk.Orientation.VERTICAL}
-        spacing={0}
+        hexpand
+        vexpand
         halign={Gtk.Align.CENTER}
         valign={Gtk.Align.CENTER}
       >
-        <box class="system-menu-header" spacing={8}>
-          <label
-            class="system-menu-header-label"
-            label="System"
-            xalign={0}
-            hexpand
-          />
-          <label
-            class="system-menu-header-hint"
-            label="hold Alt+Shift"
-            xalign={1}
-          />
-        </box>
-        {VERBS.map((verb) => (
-          <box class="system-menu-row" spacing={12}>
-            <box orientation={Gtk.Orientation.VERTICAL} hexpand spacing={0}>
-              <label class="system-menu-label" label={verb.label} xalign={0} />
-              <label
-                class="system-menu-desc"
-                label={verb.description}
-                xalign={0}
-              />
+        <label class="system-menu-heading" label="Sound output" xalign={0} />
+        <AudioDevices scope="global" />
+        <box class="system-menu-legend" spacing={24}>
+          {VERB_COLUMNS.map((column) => (
+            <box
+              orientation={Gtk.Orientation.VERTICAL}
+              valign={Gtk.Align.START}
+              spacing={6}
+              hexpand
+            >
+              {column.map((verb) => (
+                <box spacing={8}>
+                  <label class="system-menu-key" label={verb.keyWithAltShift} />
+                  <label label={verb.label} xalign={0} />
+                </box>
+              ))}
             </box>
-            <label class="system-menu-chord" label={verb.chord} xalign={1} />
-          </box>
-        ))}
+          ))}
+        </box>
       </box>
     </box>
   );

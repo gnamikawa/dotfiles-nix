@@ -73,17 +73,6 @@ describe("placing the router card", () => {
   });
 });
 
-describe("placing the global card", () => {
-  test("centres it under the bar, because it belongs to no window", async () => {
-    const { module } = await loadWindowContext();
-    expect(module.computeGlobalPlacement("DP-1", 1920, 80)).toEqual({
-      connector: "DP-1",
-      marginLeft: 790,
-      marginTop: 80,
-    });
-  });
-});
-
 describe("a window without sound", () => {
   test("has no streams to show, so its card stays hidden", async () => {
     const { module, hyprland } = await loadWindowContext();
@@ -163,6 +152,17 @@ describe("the device cursor", () => {
     expect(levels()).toEqual([0.2, 0.55, 0.8]);
     module.showAudioCard("global");
     expect(selected()).toBe(2);
+  });
+
+  test("keeps deciding what the volume keys change after you make a device the default, because the system menu still shows the list", async () => {
+    const { module, wp, levels } = await loadWithDevices();
+    module.showAudioCard("global");
+    module.nudgeCursor(1);
+    module.activateCursor("global");
+    expect(wp.fakeAudio.speakers[2].isDefault).toBe(true);
+    module.nudgeCursor(1);
+    module.stepDeviceVolume(1);
+    expect(levels()).toEqual([0.25, 0.5, 0.8]);
   });
 
   test("starts a window's card on the device that window plays through", async () => {

@@ -4,27 +4,19 @@ window.window-menu-window {
 }
 
 .window-menu {
-  min-width: 340px;
-  padding: 8px 12px;
+  min-height: 136px;
+  padding: 8px 8px;
   background-color: var(--ds-background-default);
   border: 1px solid var(--ds-border-default-gray);
   border-radius: var(--ds-radius-base);
 }
 
-.window-menu-header {
-  padding: 0 4px 6px 4px;
-  border-bottom: 1px solid var(--ds-border-default-gray);
-  margin-bottom: 4px;
-}
-
-.window-menu-header-label,
-.window-menu-header-count {
-  color: var(--ds-text-secondary-gray);
-}
-
 .window-menu-row {
-  padding: 6px 4px;
+  min-width: 300px;
+  min-height: 24px;
+  padding: 5px 8px;
   border-radius: var(--ds-radius-base);
+  color: var(--ds-text-secondary-gray);
 }
 
 .window-menu-row:hover {
@@ -33,15 +25,9 @@ window.window-menu-window {
 
 .window-menu-row.current {
   background-color: var(--ds-component-background-active-blue);
-  color: var(--ds-text-primary-blue);
+  color: var(--ds-text-primary-gray);
 }
 
-.window-menu-index {
-  min-width: 18px;
+.window-menu-pip {
   color: var(--ds-text-secondary-gray);
-}
-
-.window-menu-title {
-  color: var(--ds-text-secondary-gray);
-  font-size: 12px;
 }

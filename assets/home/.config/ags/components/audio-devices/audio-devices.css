@@ -1,0 +1,46 @@
+.audio-devices-row {
+  padding: 6px 8px;
+  border-radius: var(--ds-radius-base);
+  color: var(--ds-text-secondary-gray);
+}
+
+.audio-devices-row.current {
+  color: var(--ds-text-primary-gray);
+}
+
+.audio-devices-row:hover,
+.audio-devices-row.cursored {
+  background-color: var(--ds-component-background-hover-gray);
+}
+
+.audio-devices-check {
+  color: var(--ds-text-primary-blue);
+}
+
+.audio-devices-muted {
+  color: var(--ds-text-secondary-gray);
+}
+
+.audio-devices-fader-track {
+  min-width: 64px;
+  min-height: 6px;
+  background-color: var(--ds-component-background-default-gray);
+  border-radius: 3px;
+}
+
+.audio-devices-fader-fill {
+  min-height: 6px;
+  background-color: var(--ds-component-background-active-blue);
+  border-radius: 3px;
+  transition: min-width var(--ds-motion-popover-duration)
+    var(--ds-motion-popover-timing);
+}
+
+.audio-devices-fader-fill.muted {
+  background-color: var(--ds-component-background-default-gray-alpha);
+}
+
+.audio-devices-empty {
+  padding: 8px;
+  color: var(--ds-text-secondary-gray);
+}

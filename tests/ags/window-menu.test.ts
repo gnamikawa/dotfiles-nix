@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const MONITOR = { id: 1, activeWorkspace: { id: 5 } };
@@ -87,6 +88,38 @@ describe("the peek's window list", () => {
     const hyprland = await import("./stubs/gi/AstalHyprland.ts");
     hyprland.fakeHyprland.focusedMonitor = null;
     expect(windowMenu.peekClients()).toEqual([]);
+  });
+});
+
+describe("the window menu's columns", () => {
+  test("fill four rows and then start another column, so the menu grows sideways and never past the monitor plate", async () => {
+    const { windowMenu } = await loadWindowMenu([]);
+    expect(windowMenu.windowMenuColumns([1, 2, 3, 4, 5, 6])).toEqual([
+      [1, 2, 3, 4],
+      [5, 6],
+    ]);
+  });
+
+  test("are left out for a single window, because there is nothing to switch to", async () => {
+    const { windowMenu } = await loadWindowMenu([]);
+    expect(windowMenu.windowMenuColumns([1])).toEqual([]);
+  });
+
+  test("stand exactly as tall as the monitor plate, so both edges line up", async () => {
+    const { windowMenu } = await loadWindowMenu([]);
+    const rule = (component: string, selector: string) => {
+      const url = `../../assets/home/.config/ags/components/${component}/${component}.css`;
+      const css = readFileSync(new URL(url, import.meta.url), "utf8");
+      const body = css.split(`\n${selector} {`)[1]!.split("}")[0]!;
+      const px = (property: string) =>
+        Number(body.match(new RegExp(`${property}: (\\d+)px`))?.[1] ?? 0);
+      return px("min-height") + 2 * (px("padding") + px("border"));
+    };
+    const menu = rule("window-menu", ".window-menu");
+    const row = rule("window-menu", ".window-menu-row");
+    const frame = 2 * (8 + 1);
+    expect(menu).toBe(rule("monitor-id", ".monitor-plate"));
+    expect(row * windowMenu.ROWS_PER_COLUMN + frame).toBe(menu);
   });
 });
 

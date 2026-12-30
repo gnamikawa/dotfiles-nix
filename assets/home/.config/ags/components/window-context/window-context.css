@@ -48,26 +48,3 @@ window.window-context-window {
   min-width: 40px;
   color: var(--ds-text-secondary-gray);
 }
-
-.window-context-row {
-  padding: 6px 4px;
-  border-radius: var(--ds-radius-base);
-}
-
-.window-context-row:hover {
-  background-color: var(--ds-component-background-hover-gray);
-}
-
-.window-context-row.cursored {
-  background-color: var(--ds-component-background-hover-gray);
-}
-
-.window-context-check {
-  color: var(--ds-text-primary-blue);
-  min-width: 14px;
-}
-
-.window-context-empty {
-  padding: 8px 4px;
-  color: var(--ds-text-secondary-gray);
-}

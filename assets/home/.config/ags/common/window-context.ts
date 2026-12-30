@@ -18,6 +18,13 @@ import {
   subscribeWindowEvents,
 } from "./event-coordinator";
 import { spawnPwDump } from "./pw-dump";
+import {
+  isPip,
+  type NamedWindow,
+  PIP_TITLE,
+  SOUND_TAG,
+  withoutUnreadCount,
+} from "./window-label";
 
 const TITLE_SETTLE_MS = 150;
 const GEOMETRY_POLL_MS = 32;
@@ -285,35 +292,14 @@ export function computePlacement(g: Geom | null): WindowContextPlacement {
   return { connector: g.connector, marginLeft, marginTop };
 }
 
-export function computeGlobalPlacement(
-  connector: string | null,
-  monitorWidth: number,
-  marginTop: number,
-): WindowContextPlacement {
-  const marginLeft = Math.round((monitorWidth - MENU_WIDTH_HINT) / 2);
-  return { connector, marginLeft, marginTop };
-}
-
 export type StreamInfo = { pid: number; mediaName: string; playing: boolean };
 
 type StreamShape = { id: number; state: number };
 
-type WindowShape = { pid: number; title: string; class: string };
-
-const SOUND_TAG = /\u2064[\u2060-\u2063]+\u2064/;
+type WindowShape = NamedWindow & { pid: number };
 
 function soundTagIn(name: string): string | null {
   return name.match(SOUND_TAG)?.[0] ?? null;
-}
-
-function withoutUnreadCount(name: string): string {
-  return name.replace(/^\(\d+\) /, "");
-}
-
-const PIP_TITLE = /^Picture-in-Picture(?: — )?/;
-
-function isPip(window: WindowShape): boolean {
-  return window.class === "firefox" && PIP_TITLE.test(window.title);
 }
 
 function tabTitleIn(windowTitle: string): string {
@@ -445,10 +431,10 @@ export function routeToSpeaker(
 ): void {
   if (target === "global") {
     makeGlobalDevice(speaker);
-  } else {
-    for (const stream of focusedMatchingStreams()) {
-      stream.set_target_endpoint(speaker);
-    }
+    return;
+  }
+  for (const stream of focusedMatchingStreams()) {
+    stream.set_target_endpoint(speaker);
   }
   set(false);
 }

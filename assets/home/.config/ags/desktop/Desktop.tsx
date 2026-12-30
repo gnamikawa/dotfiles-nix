@@ -17,7 +17,6 @@ import { PLATE_WIDTH_PX } from "../common/monitor-plate";
 import { windowMenuOpen } from "../common/window-menu";
 import {
   audioScope,
-  computeGlobalPlacement,
   computePlacement,
   focusedStreams,
   liveGeom,
@@ -107,21 +106,13 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
   onCleanup(() => window.destroy());
 
-  const placement = createComputed(() => {
-    const windowPlacement = computePlacement(liveGeom());
-    return audioScope() === "global"
-      ? computeGlobalPlacement(
-          focusedWorkspace()?.monitor?.name ?? null,
-          gdkmonitor.geometry.width,
-          MARGIN_CLEARING_THE_BAR,
-        )
-      : windowPlacement;
-  });
+  const placement = createComputed(() => computePlacement(liveGeom()));
   const openWhereItsAudioIs = createComputed(() => {
-    const hasAudio = audioScope() === "global" || focusedStreams().length > 0;
-    return (
-      windowContextOpen() && hasAudio && placement().connector === connector
-    );
+    const isOpen = windowContextOpen();
+    const forThisWindow = audioScope() === "window";
+    const hasAudio = focusedStreams().length > 0;
+    const isHere = placement().connector === connector;
+    return isOpen && forThisWindow && hasAudio && isHere;
   });
   const marginTop = placement((p) => p.marginTop);
   const marginLeft = placement((p) => p.marginLeft);

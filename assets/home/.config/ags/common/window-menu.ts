@@ -39,6 +39,17 @@ export function peekClients(): AstalHyprland.Client[] {
     });
 }
 
+export const ROWS_PER_COLUMN = 4;
+
+export function windowMenuColumns<W>(windows: W[]): W[][] {
+  if (windows.length < 2) return [];
+  const columns: W[][] = [];
+  for (let start = 0; start < windows.length; start += ROWS_PER_COLUMN) {
+    columns.push(windows.slice(start, start + ROWS_PER_COLUMN));
+  }
+  return columns;
+}
+
 export function cycleWindowMenu(direction: 1 | -1): void {
   const list = peekClients();
   if (list.length === 0) return;
