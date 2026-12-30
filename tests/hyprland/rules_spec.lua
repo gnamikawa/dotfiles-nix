@@ -132,6 +132,13 @@ describe("AGS layer surfaces", function()
 		assert.is_true(layerRuleFor(recorded, "ags-bar").no_anim)
 	end)
 
+	it(
+		"never animate a window's audio card, because Hyprland would animate every step of a drag and the card would trail behind its window",
+		function()
+			assert.is_true(layerRuleFor(recorded, "ags-window-context").no_anim)
+		end
+	)
+
 	it("slide the runner, because it is a drawer pulled from behind the bar", function()
 		assert.are.equal("slide", layerRuleFor(recorded, "ags-runner").animation)
 	end)
