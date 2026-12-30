@@ -40,6 +40,16 @@ async function loadWindowMenu(clients: unknown[], focusedAddress?: string) {
   };
 }
 
+function cssRule(selector: string) {
+  const url =
+    "../../assets/home/.config/ags/components/window-menu/window-menu.css";
+  const css = readFileSync(new URL(url, import.meta.url), "utf8");
+  const body = css.split(`\n${selector} {`)[1]!.split("}")[0]!;
+  const px = (property: string) =>
+    Number(body.match(new RegExp(`\\s${property}: (\\d+)px`))?.[1] ?? 0);
+  return { body, px };
+}
+
 describe("the peek's window list", () => {
   beforeEach(() => vi.resetModules());
 
@@ -114,23 +124,32 @@ describe("the window menu's rows", () => {
     expect(two.windowMenu.menuWindows()).toHaveLength(2);
   });
 
-  test("stand exactly as tall as the monitor plate when full, so both edges line up", async () => {
+  test("take the space the stylesheet gives them, because the audio card is placed from these numbers", async () => {
     const { windowMenu } = await loadWindowMenu([]);
-    const rule = (component: string, selector: string) => {
-      const url = `../../assets/home/.config/ags/components/${component}/${component}.css`;
-      const css = readFileSync(new URL(url, import.meta.url), "utf8");
-      const body = css.split(`\n${selector} {`)[1]!.split("}")[0]!;
-      const px = (property: string) =>
-        Number(body.match(new RegExp(`${property}: (\\d+)px`))?.[1] ?? 0);
-      return px("min-height") + 2 * (px("padding") + px("border"));
-    };
-    const frame = rule("window-menu", ".window-menu");
-    const row = rule("window-menu", ".window-menu-row");
-    expect(row).toBe(windowMenu.ROW_HEIGHT_PX);
-    const plate =
-      await import("../../assets/home/.config/ags/common/monitor-plate.ts");
-    expect(plate.PLATE_HEIGHT_PX).toBe(rule("monitor-id", ".monitor-plate"));
-    expect(frame + row * windowMenu.VISIBLE_ROWS).toBe(plate.PLATE_HEIGHT_PX);
+    const rowCss = cssRule(".window-menu-row");
+    const frameCss = cssRule(".window-menu");
+    const across = 2 * frameCss.px("padding");
+    const border = frameCss.px("border");
+    expect(rowCss.px("min-height") + 2 * rowCss.px("padding")).toBe(
+      windowMenu.ROW_HEIGHT_PX,
+    );
+    expect(windowMenu.menuHeight(2)).toBe(
+      2 * windowMenu.ROW_HEIGHT_PX + across + 2 * border,
+    );
+    expect(windowMenu.menuHeight(100)).toBe(
+      windowMenu.menuHeight(windowMenu.VISIBLE_ROWS),
+    );
+    expect(windowMenu.MENU_WIDTH_PX).toBe(
+      frameCss.px("min-width") + across + border,
+    );
+  });
+});
+
+describe("the window menu's frame", () => {
+  test("has no border or round corners on its left side, because it is attached to the monitor's edge", () => {
+    const { body } = cssRule(".window-menu");
+    expect(body).toContain("border-left: none;");
+    expect(body).toMatch(/border-radius: 0 \S+ \S+ 0;/);
   });
 });
 

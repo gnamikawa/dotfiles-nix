@@ -319,6 +319,24 @@ export function computePlacement(
   return from("left", onScreenX(left + GAP), top + GAP);
 }
 
+export function belowTheWindowMenu(
+  placement: WindowContextPlacement,
+  g: Geom | null,
+  card: CardSize,
+  menu: { right: number; top: number; bottom: number },
+): WindowContextPlacement {
+  if (!g) return placement;
+  const left =
+    placement.screenEdge === "left"
+      ? placement.marginFromEdge
+      : g.monW - placement.marginFromEdge - card.w;
+  const overlaps =
+    left < menu.right + GAP &&
+    placement.marginTop < menu.bottom + GAP &&
+    placement.marginTop + card.h + GAP > menu.top;
+  return overlaps ? { ...placement, marginTop: menu.bottom + GAP } : placement;
+}
+
 export function offsetFromWindow(
   placement: WindowContextPlacement,
   g: Geom | null,

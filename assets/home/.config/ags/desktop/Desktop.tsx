@@ -14,10 +14,16 @@ import MonitorId from "../components/monitor-id/MonitorId";
 import Osd from "../components/osd/Osd";
 import PairingCard from "../components/pairing-card/PairingCard";
 import { findPrimaryMonitor } from "../common/monitors";
-import { PLATE_WIDTH_PX } from "../common/monitor-plate";
-import { menuWindows, windowMenuOpen } from "../common/window-menu";
+import {
+  MENU_TOP_PX,
+  MENU_WIDTH_PX,
+  menuHeight,
+  menuWindows,
+  windowMenuOpen,
+} from "../common/window-menu";
 import {
   audioScope,
+  belowTheWindowMenu,
   computePlacement,
   focusedStreams,
   hyprlandKeepsLayersOnWindows,
@@ -39,9 +45,6 @@ const cardFollowsItsWindow = hyprlandKeepsLayersOnWindows();
 
 const MARGIN_CLEARING_THE_BAR = 80;
 const HUD_CORNER_MARGIN_OFF_THE_TILE_GAP = 32;
-const GAP_BESIDE_THE_PLATE = 12;
-const RIGHT_OF_THE_PLATE =
-  HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + PLATE_WIDTH_PX + GAP_BESIDE_THE_PLATE;
 
 function naturalSizeOf(widget: Gtk.Widget | null) {
   const along = (orientation: Gtk.Orientation) =>
@@ -87,7 +90,7 @@ function BarSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   let window: Astal.Window;
   const connector = gdkmonitor.connector;
-  const { BOTTOM, LEFT } = Astal.WindowAnchor;
+  const { TOP, LEFT } = Astal.WindowAnchor;
 
   onCleanup(() => window.destroy());
 
@@ -106,9 +109,8 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       name={`window-menu-${connector}`}
       gdkmonitor={gdkmonitor}
       exclusivity={Astal.Exclusivity.IGNORE}
-      anchor={BOTTOM | LEFT}
-      marginBottom={HUD_CORNER_MARGIN_OFF_THE_TILE_GAP}
-      marginLeft={RIGHT_OF_THE_PLATE}
+      anchor={TOP | LEFT}
+      marginTop={MENU_TOP_PX}
       application={app}
     >
       <WindowMenu open={open} />
@@ -128,7 +130,17 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   const placement = createComputed(() => {
     const geometry = liveGeom();
     const card = naturalSizeOf(window?.get_child() ?? null);
-    const onScreen = computePlacement(geometry, card);
+    clients();
+    const rows = windowMenuOpen() ? menuWindows().length : 0;
+    const besideItsWindow = computePlacement(geometry, card);
+    const onScreen =
+      rows === 0
+        ? besideItsWindow
+        : belowTheWindowMenu(besideItsWindow, geometry, card, {
+            right: MENU_WIDTH_PX,
+            top: MENU_TOP_PX,
+            bottom: MENU_TOP_PX + menuHeight(rows),
+          });
     if (!cardFollowsItsWindow) return onScreen;
     const offset = offsetFromWindow(onScreen, geometry, card);
     return {

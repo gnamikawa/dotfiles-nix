@@ -10,7 +10,6 @@ import AstalHyprland from "gi://AstalHyprland";
 import GLib from "gi://GLib?version=2.0";
 import { onClickRelease } from "../../common/click";
 import { lucideIcon } from "../../common/icons";
-import { PLATE_HEIGHT_PX } from "../../common/monitor-plate";
 import { terminalPlace } from "../../common/terminal-place";
 import {
   isPip,
@@ -20,6 +19,7 @@ import {
 } from "../../common/window-label";
 import {
   focusClickedWindow,
+  menuHeight,
   menuWindows,
   ROW_HEIGHT_PX,
   rowScrolledToTop,
@@ -118,11 +118,11 @@ export default function WindowMenu({ open }: { open: Accessor<boolean> }) {
   });
 
   return (
-    <box heightRequest={PLATE_HEIGHT_PX}>
+    <box heightRequest={menuHeight(VISIBLE_ROWS)}>
       <scrolledwindow
         class="window-menu"
         visible={windows((shown) => shown.length > 0)}
-        valign={Gtk.Align.END}
+        valign={Gtk.Align.START}
         hscrollbarPolicy={Gtk.PolicyType.NEVER}
         overlayScrolling={false}
         propagateNaturalHeight

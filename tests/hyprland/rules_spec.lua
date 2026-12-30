@@ -143,8 +143,8 @@ describe("AGS layer surfaces", function()
 		assert.are.equal("slide", layerRuleFor(recorded, "ags-runner").animation)
 	end)
 
-	it("fade the window menu in beside the monitor plate, because a slide would cross over the plate", function()
-		assert.are.equal("fade", layerRuleFor(recorded, "ags-window-menu").animation)
+	it("slide the window menu in from the left, because it is a drawer attached to the monitor's edge", function()
+		assert.are.equal("slide left", layerRuleFor(recorded, "ags-window-menu").animation)
 	end)
 
 	it(

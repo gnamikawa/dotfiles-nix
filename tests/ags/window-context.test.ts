@@ -88,6 +88,27 @@ describe("placing the audio card", () => {
   });
 });
 
+describe("the audio card while the window menu is open", () => {
+  const CARD = { w: 300, h: 160 };
+  const MENU = { right: 475, top: 80, bottom: 234 };
+
+  async function topAt(x: number, y: number) {
+    const { module } = await loadWindowContext();
+    const geometry = { ...MONITOR, pid: 1, x, y, w: 800, h: 600 };
+    const placement = module.computePlacement(geometry, CARD);
+    return module.belowTheWindowMenu(placement, geometry, CARD, MENU).marginTop;
+  }
+
+  test("moves below the menu when both want the monitor's top left, so neither covers the other", async () => {
+    expect(await topAt(21, 62)).toBe(242);
+  });
+
+  test("stays in its window's corner when the menu is not in the way", async () => {
+    expect(await topAt(960, 62)).toBe(70);
+    expect(await topAt(21, 400)).toBe(408);
+  });
+});
+
 describe("a card that Hyprland itself keeps on its window", () => {
   const CARD = { w: 300, h: 160 };
 
