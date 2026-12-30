@@ -156,6 +156,7 @@ const defaultDevicePulse = createExternal(0, (set) => {
 });
 
 export type Geom = {
+  address: string;
   pid: number;
   x: number;
   y: number;
@@ -177,6 +178,10 @@ type MonitorShape = {
   name: string;
 };
 
+function withoutHexPrefix(address: string): string {
+  return address.replace(/^0x/, "");
+}
+
 export function parseActiveWindow(
   text: string,
   monitors: MonitorShape[],
@@ -193,6 +198,7 @@ export function parseActiveWindow(
   const [x, y] = win.at as [number, number];
   const [w, h] = win.size as [number, number];
   return {
+    address: withoutHexPrefix(String(win.address ?? "")),
     pid: (win.pid as number) || 0,
     x,
     y,
@@ -256,6 +262,13 @@ export const liveGeom = createExternal<Geom | null>(null, (mut) => {
       source = null;
     }
   };
+});
+
+export const geometryIsOfFocusedWindow = createComputed(() => {
+  focusPulse();
+  const measured = liveGeom()?.address;
+  const focused = hyprland.get_focused_client()?.address;
+  return !!measured && !!focused && measured === withoutHexPrefix(focused);
 });
 
 const GAP = 8;

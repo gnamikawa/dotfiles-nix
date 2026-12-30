@@ -591,12 +591,60 @@ describe("the focused window's live geometry", () => {
     ];
     expect(
       module.parseActiveWindow(
-        JSON.stringify({ at: [10, 20], size: [300, 200], monitor: 1, pid: 7 }),
+        JSON.stringify({
+          address: "0xa",
+          at: [10, 20],
+          size: [300, 200],
+          monitor: 1,
+          pid: 7,
+        }),
         monitors,
       ),
-    ).toEqual({ pid: 7, x: 10, y: 20, w: 300, h: 200, ...MONITOR });
+    ).toEqual({
+      address: "a",
+      pid: 7,
+      x: 10,
+      y: 20,
+      w: 300,
+      h: 200,
+      ...MONITOR,
+    });
     expect(module.parseActiveWindow("{}", monitors)).toBeNull();
     expect(module.parseActiveWindow("not json", monitors)).toBeUndefined();
+  });
+
+  test("belongs to the previous window for a moment after the focus moves, so the card hides until it can open on the new one", async () => {
+    const { module, glib, hyprland } = await loadWindowContext();
+    const focus = (address: string) => {
+      hyprland.focusedClient = { address, pid: 5, title: address };
+      hyprland.emit("notify::focused-client");
+    };
+    const hyprlandReports = (address: string) => {
+      hyprland.activeWindow = {
+        address: `0x${address}`,
+        at: [10, 20],
+        size: [300, 200],
+        monitor: 1,
+      };
+    };
+    hyprland.monitors = [
+      { id: 1, x: 0, y: 0, width: 1920, height: 1080, name: "DP-1" },
+    ];
+    module.liveGeom.subscribe(() => {});
+    focus("a");
+    hyprlandReports("a");
+    module.setWindowContextOpen(true);
+    expect(module.geometryIsOfFocusedWindow()).toBe(false);
+    await Promise.resolve();
+    expect(module.geometryIsOfFocusedWindow()).toBe(true);
+
+    focus("b");
+    hyprlandReports("b");
+    expect(module.geometryIsOfFocusedWindow()).toBe(false);
+    glib.advanceFakeClock(7);
+    await Promise.resolve();
+    expect(module.geometryIsOfFocusedWindow()).toBe(true);
+    module.setWindowContextOpen(false);
   });
 
   test("is asked for every frame while the card is open, because Hyprland sends no event while a window is dragged and the card must not trail behind", async () => {

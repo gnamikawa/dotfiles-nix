@@ -139,6 +139,13 @@ describe("AGS layer surfaces", function()
 		end
 	)
 
+	it(
+		"never animate the audio card that Hyprland keeps on its window either, because a closing card would fade out over the window you switched to",
+		function()
+			assert.is_true(layerRuleFor(recorded, "ags-window-context@focused-window").no_anim)
+		end
+	)
+
 	it("slide the runner, because it is a drawer pulled from behind the bar", function()
 		assert.are.equal("slide", layerRuleFor(recorded, "ags-runner").animation)
 	end)

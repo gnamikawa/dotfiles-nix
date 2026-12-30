@@ -50,6 +50,7 @@ hl.on("window.open", recentreIfCentredForAnotherMonitor)
 
 hl.layer_rule({ match = { namespace = "^ags-bar$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^ags-window-context$" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "^ags-window-context@focused-window$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^ags-window-menu$" }, animation = "slide left" })
 hl.layer_rule({ match = { namespace = "^ags-runner$" }, animation = "slide" })
 hl.layer_rule({ match = { namespace = "^ags-ws-viz$" }, animation = "fade" })

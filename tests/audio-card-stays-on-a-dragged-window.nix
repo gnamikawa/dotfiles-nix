@@ -70,6 +70,8 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
+    import json
+
     session_env = (
         "XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1"
         " HYPRLAND_INSTANCE_SIGNATURE=$(ls /run/user/1000/hypr)"
@@ -99,6 +101,24 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the card is in the same place on the window in every frame while the window moves"):
         assert photographs() == {20}
+
+    with subtest("the card stays on its window when another window takes the focus, so it never flashes on a window it does not describe"):
+        as_user("mpv --no-config --vo=wlshm --title=other av://lavfi:color=c=blue:s=800x600 >/tmp/other.log 2>&1 &")
+        machine.wait_until_succeeds(f"su - ${user} -c '{session_env} hyprctl activewindow' | grep -q 'title: other'", timeout=60)
+        machine.succeed("sleep 2")
+        left = {client["title"]: client["at"][0] for client in json.loads(as_user("hyprctl -j clients"))}
+        card = next(
+            layer["x"]
+            for monitor in json.loads(as_user("hyprctl -j layers")).values()
+            for level in monitor["levels"].values()
+            for layer in level
+            if layer["namespace"] == "card@focused-window"
+        )
+        print(f"windows at {left}, card at {card}")
+        assert left["other"] != left["dragged"], "the windows must be in different places"
+        assert card - left["dragged"] == 20
+        as_user("pkill -f [t]itle=other")
+        machine.wait_until_succeeds(f"su - ${user} -c '{session_env} hyprctl activewindow' | grep -q 'title: dragged'", timeout=30)
 
     with subtest("the card stays in place while a window glides, so that every photograph shows it in motion"):
         assert photographs("GLIDE=1", places=30) == {20}

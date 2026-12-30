@@ -1,5 +1,5 @@
 diff --git a/src/desktop/view/LayerSurface.cpp b/src/desktop/view/LayerSurface.cpp
-index 2143d5a..26f8d48 100644
+index 2143d5a..c065c7a 100644
 --- a/src/desktop/view/LayerSurface.cpp
 +++ b/src/desktop/view/LayerSurface.cpp
 @@ -1,4 +1,6 @@
@@ -9,16 +9,30 @@ index 2143d5a..26f8d48 100644
  #include "../state/FocusState.hpp"
  #include "../state/FadingOutState.hpp"
  #include "../state/LayerState.hpp"
-@@ -424,6 +426,38 @@ MONITORID CLayerSurface::monitorID() {
+@@ -162,9 +164,10 @@ void CLayerSurface::onDestroy() {
+ void CLayerSurface::onMap() {
+     Log::logger->log(Log::DEBUG, "LayerSurface {:x} mapped", rc<uintptr_t>(m_layerSurface.get()));
+ 
+-    m_mapped          = true;
+-    m_interactivity   = m_layerSurface->m_current.interactivity;
+-    m_aboveFullscreen = true;
++    m_mapped             = true;
++    m_windowFocusedAtMap = Desktop::focusState()->window();
++    m_interactivity      = m_layerSurface->m_current.interactivity;
++    m_aboveFullscreen    = true;
+ 
+     m_ruleApplicator->propertiesChanged(Desktop::Rule::RULE_PROP_ALL);
+ 
+@@ -424,6 +427,38 @@ MONITORID CLayerSurface::monitorID() {
      return m_monitor ? m_monitor->m_id : MONITOR_INVALID;
  }
  
-+bool CLayerSurface::followsFocusedWindow() const {
++bool CLayerSurface::staysOnItsWindow() const {
 +    return m_namespace.ends_with("@focused-window");
 +}
 +
-+Vector2D CLayerSurface::positionOnFocusedWindow() const {
-+    const auto PWINDOW = Desktop::focusState()->window();
++Vector2D CLayerSurface::positionOnItsWindow() const {
++    const auto PWINDOW = m_mapped ? m_windowFocusedAtMap.lock() : Desktop::focusState()->window();
 +
 +    if (!PWINDOW || !m_layerSurface)
 +        return m_geometry.pos();
@@ -29,11 +43,11 @@ index 2143d5a..26f8d48 100644
 +    return PWINDOW->position(IGeometric::GEOMETRIC_CURRENT) + WORKSPACE + Vector2D(MARGIN.left, MARGIN.top);
 +}
 +
-+void CLayerSurface::moveWithFocusedWindow() {
-+    if (!visible() || !followsFocusedWindow())
++void CLayerSurface::moveWithItsWindow() {
++    if (!visible() || !staysOnItsWindow())
 +        return;
 +
-+    const auto POS = positionOnFocusedWindow();
++    const auto POS = positionOnItsWindow();
 +
 +    if (m_realPosition->value() == POS && m_realPosition->goal() == POS)
 +        return;
@@ -49,16 +63,24 @@ index 2143d5a..26f8d48 100644
      pid_t PID = -1;
  
 diff --git a/src/desktop/view/LayerSurface.hpp b/src/desktop/view/LayerSurface.hpp
-index ce5791c..1532d04 100644
+index ce5791c..9dfa465 100644
 --- a/src/desktop/view/LayerSurface.hpp
 +++ b/src/desktop/view/LayerSurface.hpp
-@@ -75,6 +75,10 @@ namespace Desktop::View {
+@@ -51,6 +51,7 @@ namespace Desktop::View {
+         uint32_t                                m_layer  = 0;
+ 
+         PHLMONITORREF                           m_monitor;
++        PHLWINDOWREF                            m_windowFocusedAtMap;
+ 
+         bool                                    m_noProcess       = false;
+         bool                                    m_aboveFullscreen = true;
+@@ -75,6 +76,10 @@ namespace Desktop::View {
          void                                    onCommit();
          MONITORID                               monitorID();
  
-+        bool                                    followsFocusedWindow() const;
-+        Vector2D                                positionOnFocusedWindow() const;
-+        void                                    moveWithFocusedWindow();
++        bool                                    staysOnItsWindow() const;
++        Vector2D                                positionOnItsWindow() const;
++        void                                    moveWithItsWindow();
 +
        private:
          struct {
@@ -77,7 +99,7 @@ index 1cc9db0..ea31410 100644
  
          trimTrailingComma(result);
 diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
-index 249f084..193797c 100644
+index 249f084..963e121 100644
 --- a/src/render/Renderer.cpp
 +++ b/src/render/Renderer.cpp
 @@ -2068,6 +2068,13 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
@@ -87,7 +109,7 @@ index 249f084..193797c 100644
 +    for (auto const& la : pMonitor->m_layerSurfaceLayers) {
 +        for (auto const& ls : la) {
 +            if (ls)
-+                ls->moveWithFocusedWindow();
++                ls->moveWithItsWindow();
 +        }
 +    }
 +
@@ -98,8 +120,8 @@ index 249f084..193797c 100644
              continue;
          }
  
-+        if (ls->followsFocusedWindow())
-+            box = CBox{ls->positionOnFocusedWindow(), box.size()};
++        if (ls->staysOnItsWindow())
++            box = CBox{ls->positionOnItsWindow(), box.size()};
 +
          box.round(); // fix rounding errors
  

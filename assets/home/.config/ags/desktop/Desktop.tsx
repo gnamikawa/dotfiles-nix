@@ -27,6 +27,7 @@ import {
   computePlacement,
   type Geom,
   focusedStreams,
+  geometryIsOfFocusedWindow,
   hyprlandKeepsLayersOnWindows,
   liveGeom,
   offsetFromWindow,
@@ -172,7 +173,8 @@ function WindowContextSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
     const forThisWindow = audioScope() === "window";
     const hasAudio = focusedStreams().length > 0;
     const isHere = liveGeom()?.connector === connector;
-    return isOpen && forThisWindow && hasAudio && isHere;
+    const isMeasured = geometryIsOfFocusedWindow();
+    return isOpen && forThisWindow && hasAudio && isHere && isMeasured;
   });
   const marginTop = placement((p) => p.marginTop);
   const marginFromEdge = placement((p) => p.marginFromEdge);
