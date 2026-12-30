@@ -76,10 +76,12 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
   onCleanup(() => window.destroy());
 
+  const open = openOnFocusedMonitorOnly(windowMenuOpen, connector ?? "");
+
   return connector ? (
     <window
       $={(self) => (window = self)}
-      visible={openOnFocusedMonitorOnly(windowMenuOpen, connector)}
+      visible={open}
       class="window-menu-window"
       namespace="ags-window-menu"
       name={`window-menu-${connector}`}
@@ -90,13 +92,7 @@ function WindowMenuSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
       marginLeft={RIGHT_OF_THE_PLATE}
       application={app}
     >
-      <WindowMenu
-        roomPx={
-          gdkmonitor.geometry.width -
-          RIGHT_OF_THE_PLATE -
-          HUD_CORNER_MARGIN_OFF_THE_TILE_GAP
-        }
-      />
+      <WindowMenu open={open} />
     </window>
   ) : (
     <></>

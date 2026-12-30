@@ -91,27 +91,27 @@ describe("the peek's window list", () => {
   });
 });
 
-describe("the window menu's columns", () => {
-  test("fill six rows and then start another column, so the menu grows sideways and never past the monitor plate", async () => {
+describe("the window menu's rows", () => {
+  test("scroll so the focused window stays in view with rows around it, and stop at either end", async () => {
     const { windowMenu } = await loadWindowMenu([]);
-    expect(windowMenu.windowMenuColumns([1, 2, 3, 4, 5, 6, 7, 8])).toEqual([
-      [1, 2, 3, 4, 5, 6],
-      [7, 8],
-    ]);
+    const top = (current: number) => windowMenu.rowScrolledToTop(current, 100);
+    expect([0, 2, 3, 50, 97, 99].map(top)).toEqual([0, 0, 1, 48, 94, 94]);
+    expect(windowMenu.rowScrolledToTop(3, 4)).toBe(0);
   });
 
-  test("shorten their labels as windows pile up and drop them last, so the menu never runs off the screen", async () => {
+  test("start at the top when the focused window is not listed", async () => {
     const { windowMenu } = await loadWindowMenu([]);
-    const roomPx = 1698;
-    const chars = [2, 24, 48, 72, 96, 240].map((count) =>
-      windowMenu.labelCharsThatFit(count, roomPx),
-    );
-    expect(chars).toEqual([28, 28, 18, 9, 5, 0]);
+    expect(windowMenu.rowScrolledToTop(-1, 100)).toBe(0);
   });
 
   test("are left out for a single window, because there is nothing to switch to", async () => {
-    const { windowMenu } = await loadWindowMenu([]);
-    expect(windowMenu.windowMenuColumns([1])).toEqual([]);
+    const one = await loadWindowMenu([window({ address: "0xa" })]);
+    expect(one.windowMenu.menuWindows()).toEqual([]);
+    const two = await loadWindowMenu([
+      window({ address: "0xa" }),
+      window({ address: "0xb" }),
+    ]);
+    expect(two.windowMenu.menuWindows()).toHaveLength(2);
   });
 
   test("stand exactly as tall as the monitor plate when full, so both edges line up", async () => {
@@ -126,12 +126,11 @@ describe("the window menu's columns", () => {
     };
     const frame = rule("window-menu", ".window-menu");
     const row = rule("window-menu", ".window-menu-row");
+    expect(row).toBe(windowMenu.ROW_HEIGHT_PX);
     const plate =
       await import("../../assets/home/.config/ags/common/monitor-plate.ts");
     expect(plate.PLATE_HEIGHT_PX).toBe(rule("monitor-id", ".monitor-plate"));
-    expect(frame + row * windowMenu.ROWS_PER_COLUMN).toBe(
-      plate.PLATE_HEIGHT_PX,
-    );
+    expect(frame + row * windowMenu.VISIBLE_ROWS).toBe(plate.PLATE_HEIGHT_PX);
   });
 });
 

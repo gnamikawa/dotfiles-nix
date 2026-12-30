@@ -4,18 +4,32 @@ window.window-menu-window {
 }
 
 .window-menu {
+  min-width: 460px;
   padding: 7px 7px;
   background-color: var(--ds-background-default);
   border: 1px solid var(--ds-border-default-gray);
   border-radius: var(--ds-radius-base);
 }
 
+.window-menu scrollbar {
+  padding: 0 0 0 6px;
+  background: transparent;
+  border: none;
+}
+
+.window-menu scrollbar slider {
+  min-width: 4px;
+  min-height: 16px;
+  margin: 0;
+  background-color: var(--ds-component-background-active-gray);
+  border: none;
+  border-radius: 2px;
+}
+
 .window-menu-row {
   min-height: 19px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
-  color: var(--ds-text-secondary-gray);
-  font-size: 12px;
 }
 
 .window-menu-row:hover {
@@ -24,9 +38,9 @@ window.window-menu-window {
 
 .window-menu-row.current {
   background-color: var(--ds-component-background-active-blue);
-  color: var(--ds-text-primary-gray);
 }
 
-.window-menu-pip {
+.window-menu-detail {
   color: var(--ds-text-secondary-gray);
+  font-size: 12px;
 }
