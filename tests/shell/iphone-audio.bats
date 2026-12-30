@@ -25,9 +25,15 @@ case "$1" in
     for device in "$DEVICES"/*; do
       echo "/org/bluez/hci0/${device##*/}"
       echo "/org/bluez/hci0/${device##*/}/sep1"
+      if [ -e "$device/State" ]; then
+        echo "/org/bluez/hci0/${device##*/}/sep1/fd2"
+      fi
     done
     ;;
-  get-property) cat "$DEVICES/${3##*/}/$5" ;;
+  get-property)
+    device=${3#/org/bluez/hci0/}
+    cat "$DEVICES/${device%%/*}/$5"
+    ;;
   call)
     echo "$3 $5 $7" >>"$CONNECT_CALLS"
     if [ -e "$CONNECT_ERROR" ]; then
@@ -61,6 +67,14 @@ add_device() {
   echo "s \"bluetooth:$3\"" >"$directory/Modalias"
   echo "b $4" >"$directory/Paired"
   echo "b $5" >"$directory/Connected"
+}
+
+add_audio_link() {
+  echo "s \"$2\"" >"$DEVICES/${1##*/}/State"
+}
+
+signal_media_control_connected() {
+  echo "$1: org.freedesktop.DBus.Properties.PropertiesChanged ('org.bluez.MediaControl1', {'Connected': <true>}, @as [])" >>"$SIGNALS"
 }
 
 signal_connected() {
@@ -134,6 +148,35 @@ connect_count() {
   echo "Call failed: br-connection-page-timeout" >"$CONNECT_ERROR"
   echo "$DEVICES/${airpods##*/}/Connected" >"$UNPLUG_ON_SLEEP"
   signal_connected "$airpods"
+  bash "$service"
+  [ "$(connect_count)" -eq 1 ]
+}
+
+@test "an iPhone already connected but silent is connected afresh, because an iPhone only moves its sound to a new connection" {
+  add_device "$airpods" audio-headphones v004Cp2024d0001 true true
+  add_device "$iphone" phone v004Cp7000d0001 true true
+  add_audio_link "$iphone" idle
+  signal_connected "$airpods"
+  bash "$service"
+  [ "$(cat "$CONNECT_CALLS")" = "$iphone DisconnectProfile 0000110a-0000-1000-8000-00805f9b34fb
+$iphone ConnectProfile 0000110a-0000-1000-8000-00805f9b34fb" ]
+}
+
+@test "an iPhone already playing through this computer is not interrupted" {
+  add_device "$airpods" audio-headphones v004Cp2024d0001 true true
+  add_device "$iphone" phone v004Cp7000d0001 true true
+  add_audio_link "$iphone" active
+  signal_connected "$airpods"
+  run bash "$service"
+  [ "$status" -eq 0 ]
+  ! grep DisconnectProfile "$CONNECT_CALLS"
+}
+
+@test "AirPods announcing their media controls are not a second connection, so the iPhone's sound is not cut off as it starts" {
+  add_device "$airpods" audio-headphones v004Cp2024d0001 true true
+  add_device "$iphone" phone v004Cp7000d0001 true false
+  signal_connected "$airpods"
+  signal_media_control_connected "$airpods"
   bash "$service"
   [ "$(connect_count)" -eq 1 ]
 }

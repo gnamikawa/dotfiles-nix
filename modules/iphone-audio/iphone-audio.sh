@@ -3,7 +3,7 @@ connect_attempts=5
 seconds_between_attempts=5
 
 bluetooth_came_up='^The name org\.bluez is owned by '
-device_connected="^(/org/bluez/hci[0-9]+/dev_[0-9A-F_]{17}): org\.freedesktop\.DBus\.Properties\.PropertiesChanged .*'Connected': <true>"
+device_connected="^(/org/bluez/hci[0-9]+/dev_[0-9A-F_]{17}): org\.freedesktop\.DBus\.Properties\.PropertiesChanged \('org\.bluez\.Device1', .*'Connected': <true>"
 
 known_devices() {
   busctl --list tree org.bluez | grep -E '^/org/bluez/hci[0-9]+/dev_[0-9A-F_]{17}$' || true
@@ -29,6 +29,22 @@ is_paired_iphone() {
   property_starts_with "$1" Paired "b true" &&
     property_starts_with "$1" Icon 's "phone"' &&
     is_apple_device "$1"
+}
+
+audio_links_of() {
+  busctl --list tree org.bluez | grep -E "^$1/(sep[0-9]+/)?fd[0-9]+$" || true
+}
+
+drop_silent_audio_link() {
+  local iphone=$1 link state
+  for link in $(audio_links_of "$iphone"); do
+    state=$(busctl get-property org.bluez "$link" org.bluez.MediaTransport1 State 2>/dev/null) || continue
+    if [[ $state == 's "idle"' ]]; then
+      echo "The iPhone is connected but silent, so its audio is connected afresh"
+      busctl call org.bluez "$iphone" org.bluez.Device1 DisconnectProfile s "$audio_source_profile" || true
+      return
+    fi
+  done
 }
 
 connect_iphone_audio() {
@@ -59,6 +75,7 @@ follow_airpods() {
   for device in $(known_devices); do
     if is_paired_iphone "$device"; then
       iphone_found=true
+      drop_silent_audio_link "$device"
       connect_iphone_audio "$airpods" "$device"
     fi
   done
