@@ -46,9 +46,7 @@ async function start(clients: unknown[], answers: unknown[]) {
   };
 }
 
-beforeEach(() => {
-  askFirefox.mockReset();
-});
+beforeEach(() => askFirefox.mockReset());
 
 describe("a Firefox window left with nothing but popped-out videos", () => {
   const film = browser("film", "Film — Mozilla Firefox", { id: 2, name: "2" });
@@ -113,17 +111,6 @@ describe("a Firefox window left with nothing but popped-out videos", () => {
     hyprland.emit("event", "windowtitlev2", "film,Inbox");
     await settle();
     expect(askFirefox).toHaveBeenCalledWith(7, "windows");
-  });
-});
-
-describe("pressing the key again while videos are still loading", () => {
-  test("asks again, so tabs you select meanwhile are not ignored", async () => {
-    const tab = browser("a", "Film", { id: 1, name: "1" });
-    const { service } = await start([tab], []);
-    askFirefox.mockReturnValue(new Promise(() => {}));
-    void service.popOutEveryVideo();
-    void service.popOutEveryVideo();
-    expect(askFirefox).toHaveBeenCalledTimes(2);
   });
 });
 

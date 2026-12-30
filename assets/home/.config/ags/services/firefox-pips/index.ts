@@ -74,17 +74,17 @@ const parking = createEventCoordinator({
   cancel: (id) => GLib.source_remove(id),
 });
 
-let unansweredPresses = 0;
+let poppingOut = false;
 
 export async function popOutEveryVideo(): Promise<void> {
-  unansweredPresses += 1;
+  if (poppingOut) return;
+  poppingOut = true;
   sendNewPipsToTheSatellite(true);
-  sendEveryPipToTheSatellite();
   const pids = new Set(firefoxClients().map((c) => c.pid));
   await Promise.all([...pids].map((pid) => askFirefox(pid, "pop-out")));
   sendEveryPipToTheSatellite();
-  unansweredPresses -= 1;
-  if (unansweredPresses === 0) sendNewPipsToTheSatellite(false);
+  sendNewPipsToTheSatellite(false);
+  poppingOut = false;
   parking.requestDebounced();
 }
 

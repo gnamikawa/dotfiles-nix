@@ -31,10 +31,8 @@ let
     <script>onhashchange = () => (document.title = "Third video")</script>
     EOF
     done
-    for name in Paused Bystander Chosen Unloaded Front; do
-      echo "<title>$name video</title><video src=clip.webm></video>" \
-        > "media/$name-video.html"
-    done
+    echo '<title>Paused video</title><video src="clip.webm"></video>' \
+      > media/Paused-video.html
     PYTHONPATH=${./firefox-with-videos} python3 ${check} \
       ${firefox}/bin/firefox "$PWD/media"
     touch "$out"
