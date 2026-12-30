@@ -133,9 +133,9 @@ describe("AGS layer surfaces", function()
 	end)
 
 	it(
-		"never animate a window's audio card, because Hyprland would animate every step of a drag and the card would trail behind its window",
+		"slide the audio card in from the right, because it is a drawer attached to the monitor's edge, opposite the window menu",
 		function()
-			assert.is_true(layerRuleFor(recorded, "ags-window-context").no_anim)
+			assert.are.equal("slide right", layerRuleFor(recorded, "ags-window-context").animation)
 		end
 	)
 

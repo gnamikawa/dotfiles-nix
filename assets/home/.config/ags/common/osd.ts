@@ -3,6 +3,7 @@ import GLib from "gi://GLib?version=2.0";
 
 const HIDE_MS = 1500;
 const FADER_TRACK_PX = 64;
+export const OSD_HEIGHT_PX = 58;
 
 export type OsdKind = "volume" | "brightness" | "mic" | "bluetooth" | "radio";
 

@@ -47,12 +47,9 @@ export const VISIBLE_ROWS = 6;
 export const ROW_HEIGHT_PX = 23;
 const ROWS_KEPT_ABOVE_CURRENT = 2;
 const FRAME_HEIGHT_PX = 16;
-export const MENU_WIDTH_PX = 475;
+export const FULL_MENU_HEIGHT_PX =
+  VISIBLE_ROWS * ROW_HEIGHT_PX + FRAME_HEIGHT_PX;
 export const MENU_TOP_PX = 80;
-
-export function menuHeight(rows: number): number {
-  return Math.min(rows, VISIBLE_ROWS) * ROW_HEIGHT_PX + FRAME_HEIGHT_PX;
-}
 
 export function menuWindows(): AstalHyprland.Client[] {
   const windows = peekClients();

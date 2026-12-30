@@ -19,7 +19,7 @@ import {
 } from "../../common/window-label";
 import {
   focusClickedWindow,
-  menuHeight,
+  FULL_MENU_HEIGHT_PX,
   menuWindows,
   ROW_HEIGHT_PX,
   rowScrolledToTop,
@@ -118,7 +118,7 @@ export default function WindowMenu({ open }: { open: Accessor<boolean> }) {
   });
 
   return (
-    <box heightRequest={menuHeight(VISIBLE_ROWS)}>
+    <box heightRequest={FULL_MENU_HEIGHT_PX}>
       <scrolledwindow
         class="window-menu"
         visible={windows((shown) => shown.length > 0)}
