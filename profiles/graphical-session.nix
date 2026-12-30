@@ -9,6 +9,7 @@
     ../modules/mako.nix
     ../modules/udiskie.nix
     ../modules/iphone-audio
+    ../modules/wireplumber.nix
   ];
 
   xdg.autostart.enable = true;

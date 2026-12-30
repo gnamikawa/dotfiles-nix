@@ -49,6 +49,13 @@ let
         lib.hasInfix "drop_default_env()" config.programs.direnv.stdlib;
     };
 
+    audio = {
+      "WirePlumber forgets which output an app last used, because it remembers one per app, so moving one Firefox window would pin every later tab to that output even after the default changes" =
+        lib.hasInfix "node.stream.restore-target = false" (
+          config.xdg.configFile."wireplumber/wireplumber.conf.d/50-streams-follow-the-default.conf".text or ""
+        );
+    };
+
     "pairing card" = {
       "Blueman's own pairing agent is off, because the AGS shell answers pairing requests, and Blueman would ask through a mako notification that shows no buttons" =
         lib.hasInfix "'!AuthAgent'" (toString config.dconf.settings."org/blueman/general".plugin-list);
