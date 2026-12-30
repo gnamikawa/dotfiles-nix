@@ -148,6 +148,14 @@ describe("the notification stack", function()
 	it("is cleared by a key, because a critical message stays until dismissed and must not need the mouse", function()
 		assert.matches("notifications%-dismiss", hl.commandOf(hl.bindFor(recorded, "SUPER + N")))
 	end)
+
+	it(
+		"scrolls its history while Alt+Shift holds it open, because reading old messages must not need the mouse",
+		function()
+			assert.matches("notifications%-newer", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + U")))
+			assert.matches("notifications%-older", hl.commandOf(hl.bindFor(recorded, "ALT + SHIFT + D")))
+		end
+	)
 end)
 
 describe("audio keys", function()

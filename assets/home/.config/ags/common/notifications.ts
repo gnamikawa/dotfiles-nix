@@ -3,6 +3,7 @@ import GLib from "gi://GLib?version=2.0";
 
 export const SHOWN_MS = 5000;
 export const MOST_SHOWN_AT_ONCE = 5;
+export const MOST_REMEMBERED = 50;
 export const CARD_GAP_PX = 8;
 
 export type Urgency = "low" | "normal" | "critical";
@@ -12,6 +13,8 @@ export interface NotificationMessage {
   summary: string;
   body: string;
   urgency: Urgency;
+  arrivedAt: number;
+  transient: boolean;
 }
 
 export interface NotificationSender {
@@ -27,6 +30,28 @@ export const notificationStack = createComputed(() =>
 export const notificationStackOpen = createComputed(
   () => newestFirst().length > 0,
 );
+
+const [remembered, setRemembered] = createState<NotificationMessage[]>([]);
+export const notificationHistory = remembered;
+
+function remember(next: NotificationMessage): void {
+  if (next.transient) return;
+  setRemembered((all) =>
+    [next, ...all.filter((message) => message.id !== next.id)].slice(
+      0,
+      MOST_REMEMBERED,
+    ),
+  );
+}
+
+export type HistoryStep = { towards: "newer" | "older" };
+
+const [historyStep, setHistoryStep] = createState<HistoryStep | null>(null);
+export const lastHistoryStep = historyStep;
+
+export function scrollHistory(towards: HistoryStep["towards"]): void {
+  setHistoryStep({ towards });
+}
 
 const senders = new Map<number, NotificationSender>();
 const timers = new Map<number, number>();
@@ -58,6 +83,7 @@ export function showNotification(
   next: NotificationMessage,
   sender: NotificationSender,
 ): void {
+  remember(next);
   stopTimer(next.id);
   senders.set(next.id, sender);
   setNewestFirst((all) =>

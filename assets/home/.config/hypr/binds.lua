@@ -37,6 +37,8 @@ hl.bind(
 )
 hl.bind(mod .. " + SHIFT + F11", hl.dsp.exec_cmd("systemctl hibernate"))
 hl.bind(mod .. " + SHIFT + F12", hl.dsp.exec_cmd("systemctl poweroff"))
+hl.bind(mod .. " + SHIFT + U", hl.dsp.exec_cmd("ags request notifications-newer >/dev/null"), { repeating = true })
+hl.bind(mod .. " + SHIFT + D", hl.dsp.exec_cmd("ags request notifications-older >/dev/null"), { repeating = true })
 
 hl.bind("CTRL + SHIFT + 2", hl.dsp.exec_cmd("grimblast copy output"))
 hl.bind("CTRL + SHIFT + 3", hl.dsp.exec_cmd("grimblast copy active"))

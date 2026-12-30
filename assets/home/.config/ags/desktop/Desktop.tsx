@@ -363,6 +363,9 @@ function NotificationsSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
 
   onCleanup(() => window.destroy());
 
+  const openUnlessTheHistoryIs = createComputed(
+    () => notificationStackOpen() && !systemMenuOpen(),
+  );
   const marginClearingTheOsd = createComputed(() =>
     osdOpen() && findPrimaryMonitor()?.connector === connector
       ? HUD_CORNER_MARGIN_OFF_THE_TILE_GAP + OSD_HEIGHT_PX + CARD_GAP_PX
@@ -372,7 +375,7 @@ function NotificationsSurface({ gdkmonitor }: { gdkmonitor: Gdk.Monitor }) {
   return connector ? (
     <window
       $={(self) => (window = self)}
-      visible={openOnFocusedMonitorOnly(notificationStackOpen, connector)}
+      visible={openOnFocusedMonitorOnly(openUnlessTheHistoryIs, connector)}
       class="notifications-window"
       namespace="ags-notifications"
       name={`notifications-${connector}`}

@@ -10,9 +10,15 @@ async function load() {
     id: number,
     summary: string,
     urgency: "low" | "normal" | "critical" = "normal",
-  ) => stack.showNotification({ id, summary, body: "", urgency }, sender);
+    transient = false,
+  ) =>
+    stack.showNotification(
+      { id, summary, body: "", urgency, arrivedAt: 0, transient },
+      sender,
+    );
+  const remembered = () => stack.notificationHistory().map((m) => m.summary);
   const shown = () => stack.notificationStack().map((m) => m.summary);
-  return { stack, sender, show, shown, advanceFakeClock };
+  return { stack, sender, show, shown, remembered, advanceFakeClock };
 }
 
 describe("the notification stack", () => {
@@ -72,6 +78,40 @@ describe("the notification stack", () => {
     expect(shown()).toEqual([]);
     expect(sender.expired).not.toHaveBeenCalled();
     expect(sender.dismissed).not.toHaveBeenCalled();
+  });
+});
+
+describe("the notification history", () => {
+  test("keeps messages that expired or were dismissed, newest first, so you can read what you missed", async () => {
+    const { stack, show, shown, remembered, advanceFakeClock } = await load();
+    show(1, "expired");
+    advanceFakeClock(stack.SHOWN_MS);
+    show(2, "dismissed");
+    stack.dismissNotification(2);
+    expect(shown()).toEqual([]);
+    expect(remembered()).toEqual(["dismissed", "expired"]);
+  });
+
+  test("holds one entry for a message that was updated, so a progress report does not fill it", async () => {
+    const { show, remembered } = await load();
+    show(1, "copying 10%");
+    show(2, "other");
+    show(1, "copying 90%");
+    expect(remembered()).toEqual(["copying 90%", "other"]);
+  });
+
+  test("leaves out messages their app marks as passing, because the app asked not to have them kept", async () => {
+    const { show, shown, remembered } = await load();
+    show(1, "volume 40%", "normal", true);
+    expect(shown()).toEqual(["volume 40%"]);
+    expect(remembered()).toEqual([]);
+  });
+
+  test("forgets the oldest messages beyond its limit, so the shell does not grow all day", async () => {
+    const { stack, show, remembered } = await load();
+    for (let id = 1; id <= 200; id++) show(id, `message ${id}`);
+    expect(remembered()).toHaveLength(stack.MOST_REMEMBERED);
+    expect(remembered()[0]).toBe("message 200");
   });
 });
 

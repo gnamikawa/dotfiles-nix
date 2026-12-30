@@ -15,6 +15,10 @@ window.notifications-window {
   color: var(--ds-text-secondary-gray);
 }
 
+.notifications-time {
+  color: var(--ds-text-secondary-gray);
+}
+
 .notifications-card.low {
   color: var(--ds-text-secondary-gray);
 }

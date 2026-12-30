@@ -217,9 +217,10 @@ taking this now?_ — a decision the sound suffices for.
 
 ## Ephemeral by default
 
-No logs, no inbox, no notification history, no dashboard of past state.
-Ephemeral or summoned-fresh. If the system UI notification passed and the user
-did not act, the system UI does not remember it. The originating app remembers
+No logs, no inbox, no dashboard of past state. Ephemeral or summoned-fresh. The
+one exception is a short notification history, shown only while Alt+Shift is
+held: it carries no unread count and never asks for attention, and it is gone
+when the shell restarts. For anything older, the originating app remembers
 (Discord's own notification history, `journalctl -u` for services,
 package-manager logs for installs). The system UI is not a long-term store.
 

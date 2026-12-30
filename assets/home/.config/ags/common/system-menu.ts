@@ -23,4 +23,8 @@ export const VERB_COLUMNS: Verb[][] = [
     { keyWithAltShift: "F11", label: "Hibernate" },
     { keyWithAltShift: "F12", label: "Power off" },
   ],
+  [
+    { keyWithAltShift: "U", label: "Newer messages" },
+    { keyWithAltShift: "D", label: "Older messages" },
+  ],
 ];

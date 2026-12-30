@@ -11,7 +11,7 @@ import {
   stepWindowVolume,
   toggleWindowMute,
 } from "./window-context";
-import { dismissEveryNotification } from "./notifications";
+import { dismissEveryNotification, scrollHistory } from "./notifications";
 import { acceptPairing, acceptPairingAlways, declinePairing } from "./pairing";
 import { setRunnerOpen } from "./runner";
 import { setSystemMenuOpen, systemMenuOpen } from "./system-menu";
@@ -208,6 +208,14 @@ export function createRequestHandler(clock: () => number) {
       case "notifications-dismiss":
         dismissEveryNotification();
         res("dismiss");
+        return;
+      case "notifications-newer":
+        scrollHistory("newer");
+        res("newer");
+        return;
+      case "notifications-older":
+        scrollHistory("older");
+        res("older");
         return;
       case "workspace-layout-changed":
         bumpLayoutTick();

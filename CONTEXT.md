@@ -210,7 +210,9 @@ Where the desktop shell shows what apps have to say: one Geist card per message,
 text only, in the bottom-right corner of the focused monitor. It stacks the way
 Neovim's messages do: the first sits at the bottom and each newer one lands on
 top. A message leaves by itself after a few seconds, a critical one stays until
-dismissed, and none is kept afterwards.
+dismissed. Holding Alt+Shift shows the **notification history** in the same
+corner: the latest messages with their times, newest on top. The history lives
+in the shell's memory only, so restarting the shell empties it.
 
 ### Etc space
 

@@ -13,13 +13,23 @@ const WRAP_WORD_CHAR = 2;
 const MOST_BODY_LINES = 4;
 const NEVER_WIDEN_THE_CARD = 1;
 
-function Card({ message }: { message: NotificationMessage }) {
+export function Card({
+  message,
+  time,
+  onClick,
+}: {
+  message: NotificationMessage;
+  time?: string;
+  onClick?: () => void;
+}) {
   return (
     <box
       class={`notifications-card ${message.urgency}`}
       orientation={Gtk.Orientation.VERTICAL}
       spacing={4}
-      $={(self) => onClickRelease(self, () => dismissNotification(message.id))}
+      $={(self) => {
+        if (onClick) onClickRelease(self, onClick);
+      }}
     >
       <label
         class="notifications-title text-button-14"
@@ -42,6 +52,12 @@ function Card({ message }: { message: NotificationMessage }) {
         ellipsize={ELLIPSIZE_END}
         maxWidthChars={NEVER_WIDEN_THE_CARD}
       />
+      <label
+        class="notifications-time text-label-12"
+        visible={time !== undefined}
+        label={time ?? ""}
+        xalign={0}
+      />
     </box>
   );
 }
@@ -63,7 +79,10 @@ export default function Notifications() {
         {(messages) => (
           <box orientation={Gtk.Orientation.VERTICAL} spacing={CARD_GAP_PX}>
             {messages.map((message) => (
-              <Card message={message} />
+              <Card
+                message={message}
+                onClick={() => dismissNotification(message.id)}
+              />
             ))}
           </box>
         )}

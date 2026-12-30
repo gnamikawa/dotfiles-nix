@@ -40,6 +40,8 @@ export function startNotifications(): void {
       summary: withoutMarkup(notification.summary),
       body: withoutMarkup(notification.body),
       urgency: urgencyOf(notification),
+      arrivedAt: notification.time,
+      transient: notification.transient,
     };
     showNotification(message, sender);
   });

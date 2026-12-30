@@ -1,0 +1,7 @@
+.notification-history {
+  margin: 8px;
+}
+
+.notification-history-empty {
+  color: var(--ds-text-secondary-gray);
+}
