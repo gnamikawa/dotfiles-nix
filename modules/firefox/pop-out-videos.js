@@ -1,15 +1,19 @@
+// @ts-check
 try {
-  const { classes, interfaces } = Components;
+  const { interfaces } = Components;
+  const classes = /** @type {nsXPCComponents_Classes} */ (Components.classes);
   const OPEN_TIMEOUT_MS = 1500;
   const CLOSE_TIMEOUT_MS = 1500;
   const POLL_MS = 50;
   const PAUSE_BETWEEN_PIPS_MS = 250;
   const OWNER_ONLY = 0o600;
 
+  /** @returns {BrowserWindow[]} */
   const browserWindows = () => [
     ...Services.wm.getEnumerator("navigator:browser"),
   ];
-  const isPoppedOut = (tab) => tab.hasAttribute("pictureinpicture");
+  const isPoppedOut = (/** @type {BrowserWindow.MozTabbrowserTab} */ tab) =>
+    tab.hasAttribute("pictureinpicture");
 
   const startAnswering = () => {
     const { setTimeout } = ChromeUtils.importESModule(
@@ -18,17 +22,25 @@ try {
     const { PictureInPicture } = ChromeUtils.importESModule(
       "moz-src:///toolkit/components/pictureinpicture/PictureInPicture.sys.mjs",
     );
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const wait = (/** @type {number} */ ms) =>
+      // @ts-expect-error Firefox marks the optional third argument as required.
+      new Promise((resolve) => setTimeout(resolve, ms));
 
-    const mayHaveVideo = (tab) =>
+    const mayHaveVideo = (/** @type {BrowserWindow.MozTabbrowserTab} */ tab) =>
       tab.linkedPanel &&
       (tab.soundPlaying ||
         PictureInPicture.getEligiblePipVideoCount(tab.linkedBrowser)
           .totalPipCount > 0);
 
-    const popOut = async (tab) => {
+    const popOut = async (
+      /** @type {BrowserWindow.MozTabbrowserTab} */ tab,
+    ) => {
+      /** @type {MozBrowser} */
       const browser = tab.linkedBrowser;
-      for (const context of browser.browsingContext.getAllBrowsingContextsInSubtree()) {
+      const contexts = /** @type {CanonicalBrowsingContext[]} */ (
+        browser.browsingContext.getAllBrowsingContextsInSubtree()
+      );
+      for (const context of contexts) {
         context.currentWindowGlobal
           ?.getActor("PictureInPictureLauncher")
           .sendAsyncMessage("PictureInPicture:AutoToggle");
@@ -53,12 +65,18 @@ try {
       }
     };
 
+    /** @returns {Window[]} */
     const pips = () => [
       ...Services.wm.getEnumerator("Toolkit:PictureInPicture"),
     ];
 
     const pauseAndCloseEveryPip = async () => {
-      for (const pip of pips()) pip.document.getElementById("close").click();
+      for (const pip of pips()) {
+        const close = /** @type {HTMLButtonElement} */ (
+          pip.document.getElementById("close")
+        );
+        close.click();
+      }
       const givesUpAt = Date.now() + CLOSE_TIMEOUT_MS;
       while (pips().length > 0 && Date.now() < givesUpAt) await wait(POLL_MS);
     };
@@ -69,20 +87,23 @@ try {
         onlyPoppedOutVideos: [...window.gBrowser.tabs].every(isPoppedOut),
       }));
 
-    const answer = async (question) => {
+    const answer = async (/** @type {string} */ question) => {
       if (question === "pop-out") await popOutEveryVideo();
       if (question === "close") await pauseAndCloseEveryPip();
       return describeWindows();
     };
 
-    const asAscii = (value) =>
+    const asAscii = (/** @type {unknown} */ value) =>
       JSON.stringify(value).replace(
         /[\u0080-\uffff]/g,
         (character) =>
           `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
       );
 
-    const reply = async (transport, input) => {
+    const reply = async (
+      /** @type {nsISocketTransport} */ transport,
+      /** @type {nsIAsyncInputStream} */ input,
+    ) => {
       const reader = classes[
         "@mozilla.org/scriptableinputstream;1"
       ].createInstance(interfaces.nsIScriptableInputStream);
@@ -112,7 +133,10 @@ try {
     ].createInstance(interfaces.nsIServerSocket);
     server.initWithFilename(socketFile, OWNER_ONLY, -1);
     server.asyncListen({
-      onSocketAccepted: (_server, transport) => {
+      onSocketAccepted: (
+        /** @type {nsIServerSocket} */ _server,
+        /** @type {nsISocketTransport} */ transport,
+      ) => {
         const input = transport
           .openInputStream(0, 0, 0)
           .QueryInterface(interfaces.nsIAsyncInputStream);

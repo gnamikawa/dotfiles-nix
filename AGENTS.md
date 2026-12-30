@@ -64,9 +64,9 @@ NixOS consumer. See `docs/agents/domain.md`.
 ### Coding style
 
 Repository coding style — pipe-operator preference, multi-line argument
-handling, and comments. See `STYLE.md`. Its comment rule (§3) replaces any
-global "docstring on every named function" rule while working in this
-repository.
+handling, comments, and type definitions for every global. See `STYLE.md`. Its
+comment rule (§3) replaces any global "docstring on every named function" rule
+while working in this repository.
 
 ## Where to find why
 

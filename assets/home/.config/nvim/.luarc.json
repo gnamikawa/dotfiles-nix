@@ -1,4 +1,9 @@
 {
-  "workspace.checkThirdParty": false,
-  "diagnostics.globals": ["vim"]
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "LuaJIT",
+  "workspace.library": [
+    "/home/genzo/.local/share/neovim-types",
+    "${3rd}/luv/library"
+  ],
+  "workspace.checkThirdParty": false
 }

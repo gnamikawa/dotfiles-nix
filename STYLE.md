@@ -93,8 +93,8 @@ code works.
 **Client code** is everything else, tests included. It carries only these
 comments:
 
-1. Lines a tool requires: shebangs, lint or type-check suppressions, license
-   headers.
+1. Lines a tool requires: shebangs, lint or type-check suppressions, type
+   annotations (§5), license headers.
 2. "Do not edit" markers inside generated output.
 3. A **trap warning**: one line beside code that looks wrong but is not, stating
    the hazard. Write one only when no test can check the hazard.
@@ -137,3 +137,26 @@ Applies to the CSS under `assets/home/.config/ags/`.
   stylesheet never defines tokens of its own.
 - Every selector starts with its surface's own class root, so one surface's
   rules never reach another's.
+
+## 5. Globals: every one has an autocomplete target
+
+Applies to JavaScript, TypeScript, Lua and any other language where a host
+program puts names into scope without an import: `Services` in Firefox, `hl` in
+Hyprland, `vim` in Neovim.
+
+An **autocomplete target** is a type definition the editor finds for a name, so
+that completion, hover and go-to-definition work on it. Every global a file uses
+has one. A global the editor shows as `any` or `unknown` breaks this rule.
+
+- Take the definitions from the program that provides the global, at the version
+  in use where possible. Write your own declaration only when it ships none, in
+  a declaration file beside the code (`env.d.ts`, a `---@meta` Lua file).
+- Wire them into the editor config in the code's own directory (`jsconfig.json`,
+  `tsconfig.json`, `.luarc.json`), at a path this repository installs.
+- Listing a name in `diagnostics.globals`, or declaring it as `any`, only hides
+  the warning. It is not an autocomplete target.
+- Annotate a parameter or value the editor cannot infer, such as a callback's
+  `window`, with JSDoc or LuaLS types. JavaScript files that use host globals
+  start with `// @ts-check`.
+- Add a check that runs the type checker over the files, so a global without a
+  definition fails `nix flake check`.

@@ -40,6 +40,8 @@ in
   home.sessionVariables = {
     EDITOR = "nvim";
   };
+  home.file.".local/share/neovim-types".source = "${pkgs.neovim-unwrapped}/share/nvim/runtime/lua";
+
   home.packages = with pkgs; [
     nvim-fhs
     unzip

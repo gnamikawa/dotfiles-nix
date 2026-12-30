@@ -240,6 +240,14 @@
               inherit pkgs;
               firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;
             };
+        firefox-scripts-only-use-typed-globals = import ./tests/firefox-scripts-only-use-typed-globals.nix {
+          inherit pkgs;
+          inherit (self.homeConfigurations."genzo-graphical-session") config;
+        };
+        neovim-config-only-uses-typed-globals = import ./tests/neovim-config-only-uses-typed-globals.nix {
+          inherit pkgs;
+          inherit (self.homeConfigurations."genzo-graphical-session") config;
+        };
         firefox-pops-out-every-playing-video = import ./tests/firefox-pops-out-every-playing-video.nix {
           inherit pkgs;
           firefox = self.homeConfigurations."genzo-graphical-session".config.programs.firefox.finalPackage;

@@ -1,0 +1,23 @@
+{
+  "extends": "/home/genzo/.local/share/firefox-types/tools/@types/generated/tspaths.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "strictNullChecks": false,
+    "strictFunctionTypes": false,
+    "target": "es2025",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "lib": ["esnext"],
+    "types": []
+  },
+  "include": [
+    "*.js",
+    "/home/genzo/.local/share/firefox-types/tools/@types/index.d.ts",
+    "/home/genzo/.local/share/firefox-types/tools/@types/browser-window-globals.d.ts"
+  ]
+}

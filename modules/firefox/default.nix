@@ -67,8 +67,25 @@ let
       "${./leave-pip-dragging-to-the-desktop.js}"
     ];
   };
+
+  firefoxTypes = pkgs.fetchgit {
+    url = "https://github.com/mozilla-firefox/firefox";
+    tag = "FIREFOX_162_0_2_RELEASE";
+    nonConeMode = true;
+    sparseCheckout = [
+      "/tools/@types/"
+      "/toolkit/components/pictureinpicture/*.mjs"
+      "/toolkit/content/widgets/browser-custom-element.mjs"
+      "/toolkit/modules/Timer.sys.mjs"
+      "/browser/components/tabbrowser/*.mjs"
+      "/browser/components/tabbrowser/content/*.mjs"
+    ];
+    hash = "sha256-aZ9kLlPkyM1K2lsTtD34lw/TeSr5kCbHY/mZQOFGZF4=";
+  };
 in
 {
+  home.file.".local/share/firefox-types".source = firefoxTypes;
+
   programs.firefox = {
     enable = true;
     package = config.lib.nixGL.wrap firefoxTheDesktopCanSteer;
