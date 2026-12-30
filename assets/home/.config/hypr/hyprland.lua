@@ -33,6 +33,16 @@ hl.config({
 	misc = {
 		disable_hyprland_logo = true,
 		force_default_wallpaper = 0,
+		disable_xdg_env_checks = true,
+		disable_hyprland_guiutils_check = true,
+		disable_watchdog_warning = true,
+		disable_scale_notification = true,
+		enable_anr_dialog = false,
+	},
+
+	ecosystem = {
+		no_update_news = true,
+		no_donation_nag = true,
 	},
 
 	decoration = {
